@@ -1,0 +1,8 @@
+{
+  "size": "4x",
+  "n_samples": 398961,
+  "blocks": 16,
+  "seed": 42,
+  "minutes": 24.563801578680675,
+  "gpu": "NVIDIA L40S"
+}

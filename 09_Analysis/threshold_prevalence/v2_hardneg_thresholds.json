@@ -1,0 +1,7 @@
+{
+  "RF": 0.8,
+  "XGBoost": 0.86,
+  "CatBoost": 0.845,
+  "DNN": 0.81,
+  "Ensemble_mean": 0.805
+}

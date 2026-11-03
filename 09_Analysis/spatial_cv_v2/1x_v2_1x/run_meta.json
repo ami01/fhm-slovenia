@@ -1,0 +1,8 @@
+{
+  "size": "1x",
+  "n_samples": 99732,
+  "blocks": 16,
+  "seed": 42,
+  "minutes": 6.373917559782664,
+  "gpu": "NVIDIA RTX A5000"
+}
