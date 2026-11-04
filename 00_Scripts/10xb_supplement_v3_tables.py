@@ -71,9 +71,16 @@ sh = os.path.join(A, 'spatial_cv_v2', '10x_v2_shift25000', 'mean_metrics.csv')
 if os.path.exists(sh):
     B = pd.read_csv(os.path.join(A, 'spatial_cv_v2', '10x_v2', 'mean_metrics.csv'))
     S = pd.read_csv(sh)
+    # round from the per-fold results, not from the 4-decimal means, so the table matches the main text
+    pf = lambda d: (lambda F: F[F.threshold_rule == 'national'].groupby('Model')[['AUC', 'CSI']].agg(['mean', 'std']))(
+        pd.read_csv(os.path.join(A, 'spatial_cv_v2', d, 'per_fold_metrics.csv')))
+    PB, PS = pf('10x_v2'), pf('10x_v2_shift25000')
     rows = []
     for m in ORDER:
-        b = B[(B.Model == m) & (B.threshold_rule == 'national')].iloc[0]; s = S[(S.Model == m) & (S.threshold_rule == 'national')].iloc[0]
+        b = pd.Series({'AUC_mean': PB.loc[m, ('AUC', 'mean')], 'AUC_std': PB.loc[m, ('AUC', 'std')], 'CSI_mean': PB.loc[m, ('CSI', 'mean')],
+                       'CSI_std': PB.loc[m, ('CSI', 'std')]})
+        s = pd.Series({'AUC_mean': PS.loc[m, ('AUC', 'mean')], 'AUC_std': PS.loc[m, ('AUC', 'std')], 'CSI_mean': PS.loc[m, ('CSI', 'mean')],
+                       'CSI_std': PS.loc[m, ('CSI', 'std')]})
         rows.append([NAME[m], f'{b.AUC_mean:.3f} $\\pm$ {b.AUC_std:.3f}', f'{s.AUC_mean:.3f} $\\pm$ {s.AUC_std:.3f}',
                      f'{b.CSI_mean:.3f} $\\pm$ {b.CSI_std:.3f}', f'{s.CSI_mean:.3f} $\\pm$ {s.CSI_std:.3f}'])
     write('shift.tex', table('Sensitivity of spatial block cross-validation to the origin of the 50\\,km block grid ($10\\times$, national threshold, '
@@ -149,12 +156,24 @@ F = pd.read_csv(os.path.join(A, 'frequency_ratio.csv'))
 F.to_csv(os.path.join(CSV, 'frequency_ratio_full_first_predictor_set.csv'), index=False)
 shutil.copy(os.path.join(A, 'fr_hand_v2.csv'), os.path.join(CSV, 'frequency_ratio_corrected_layers.csv'))
 cat = {'LULC': 'Land use', 'Pedoloska_grouped': 'Soil type', 'lito_poly_250_d96_grouped': 'Lithology'}
-rows = [[cat[r.Feature], str(r.Bin_Label), n(r.Total_Px), n(r.Flood_Px), f3(r.FR)] for _, r in F[F.Feature.isin(cat)].iterrows()]
+# class names (10_Documentation/Raster_Code_Descriptions.docx; RABA_LULC_Conversion.docx)
+CLS = {'LULC': {1: 'Arable', 2: 'Permanent crops', 3: 'Grassland', 4: 'Woody vegetation', 5: 'Built-up', 6: 'Water and wetland',
+                7: 'Bare and open'},
+       'Pedoloska_grouped': {0: 'Non-soil and artificial surfaces', 1: 'Lithosol and regosol', 2: 'Rendzina', 3: 'Brown calcareous soils',
+                             4: 'Ranker', 5: 'Eutric brown soils', 6: 'Dystric brown soils', 7: 'Leached and podzolic soils',
+                             8: 'Terra rossa', 9: 'Alluvial and colluvial soils', 10: 'Rigosol', 11: 'Pseudogley', 12: 'Gley and peat soils'},
+       'lito_poly_250_d96_grouped': {0: 'Quaternary loose sediments', 1: 'Organic and peat deposits', 2: 'Anthropogenic and special deposits',
+                                     3: 'Neogene clastic sediments', 4: 'Miocene carbonate rocks', 5: 'Paleogene flysch',
+                                     6: 'Cretaceous--Paleocene carbonates', 7: 'Jurassic carbonates', 8: 'Triassic carbonates and clastics',
+                                     9: 'Paleozoic clastic and volcanic rocks', 10: 'Igneous and volcanic rocks', 11: 'Metamorphic rocks'}}
+rows = [[cat[r.Feature], f'{int(r.Bin_Label)} {CLS[r.Feature][int(r.Bin_Label)]}', n(r.Total_Px), n(r.Flood_Px), f3(r.FR)]
+        for _, r in F[F.Feature.isin(cat)].drop_duplicates(['Feature', 'Bin']).iterrows()]
 write('fr_categorical.tex', table(
     'Frequency ratios of the grouped categorical factors (land use, soil type, lithology), computed on every tenth row and column of the '
     'national grid. $FR>1$ indicates over-representation of mapped flood extent relative to the class\'s share of national area. '
     'This model-free measure is the consistency check against which the model-conditional SHAP hierarchy is compared. Hydrogeology, '
-    'HAND and flow accumulation were corrected in the input audit and are in Table~\\ref{tab:s-fr-changed}; the complete table for '
+    'HAND and flow accumulation were corrected in the input audit and are in Table~\\ref{tab:s-fr-changed}, the continuous factors '
+    'discussed in the main text in Table~\\ref{tab:s-fr-cont}; the complete table for '
     'every factor and bin is deposited as \\texttt{supp\\_tables/frequency\\_ratio\\_full\\_first\\_predictor\\_set.csv}.',
     'tab:s-fr-full', ['Factor', 'Class', 'Total cells', 'Flood cells', '$FR$'], rows, align='llrrr'))
 

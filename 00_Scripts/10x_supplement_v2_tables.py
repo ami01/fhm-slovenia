@@ -12,6 +12,9 @@ Writes Manuscript/$PACKAGE/supp_v2/*.tex (default JFRM_v3), each \\input by the 
   incidents.tex    incident AUC with CI, baselines, elevation bands, flood types
   transfer.tex     per-fold buffered CV and per-regime results, all learners (08f), AOA summary (09n)
   operating.tex    operating points of the threshold curve (09m)
+  unitskill.tex    hold-out skill of the ensemble in each warning unit, national and local threshold
+  fr_continuous.tex frequency ratios of the unchanged continuous factors cited in the main text
+  transfer.tex also carries the predictor profile of the regime failures (09p)
 """
 import os, json, numpy as np, pandas as pd, rasterio
 from sklearn.metrics import roc_auc_score, average_precision_score
@@ -28,6 +31,19 @@ SHORT = {'Distance_to_River': 'Distance to river', 'Distance_to_Road': 'Distance
          'ls_factor': 'LS factor', 'plan_curvature': 'Plan curvature', 'profile_curvature': 'Profile curvature',
          'slovenia_annual_max_daily_p90_3794_12m5': 'Rainfall P90', 'spi': 'SPI', 'tri': 'TRI', 'twi': 'TWI', 'valley_depth': 'Valley depth',
          'LULC': 'Land use'}
+# class names of the grouped categorical rasters (10_Documentation/Raster_Code_Descriptions.docx, RABA_LULC_Conversion.docx)
+HGK = {1: 'Carbonate', 2: 'Carbonate/silicate', 3: 'Moderately karstified carbonate', 4: 'Moderately karstified organic/carbonate',
+       5: 'Overlying strata without groundwater', 6: 'Poorly karstified carbonate', 7: 'Silicate', 8: 'Silicate/carbonate',
+       9: 'Strata with organic material', 10: 'Very karstified carbonate'}
+
+
+def edge(v):
+    """Bin edge without scientific notation: 0.98, 16.5, 1\\,831, $6.3\\times10^{7}$."""
+    if v >= 1e5:
+        e = int(np.floor(np.log10(v))); return f'${v / 10 ** e:.1f}\\times10^{{{e}}}$'
+    if v >= 1000:
+        return f'{v:,.0f}'.replace(',', '\\,')
+    return f'{v:.3g}'
 
 
 def table(caption, label, cols, rows, align=None, size='\\footnotesize'):
@@ -68,7 +84,8 @@ for size, (tag, n) in SIZES.items():
     F = pd.read_csv(f); F = F[F.threshold_rule == 'national']
     rows = [[NAME[r.Model], str(int(r.Fold)), f4(r.AUC), f4(r.CSI), f4(r.F1), f4(r.Kappa), f4(r.Sensitivity), f4(r.Specificity),
              f'{int(r.N_test):,}'.replace(',', '\\,')] for _, r in F.sort_values(['Fold', 'Model'], key=lambda c: c.map({m: i for i, m in enumerate(ORDER)}) if c.name == 'Model' else c).iterrows()]
-    out.append(table(f'Per-fold results of 5-fold spatial block cross-validation (50\\,km blocks) at the {X(size)} '
+    if size == '10x':  # other intensities: supp_tables/spatial_cv_per_fold_all_configurations.csv
+      out.append(table(f'Per-fold results of 5-fold spatial block cross-validation (50\\,km blocks) at the {X(size)} '
                      f'configuration ({n} points per class), at each model\'s national threshold; every model, including the ensemble, refitted per fold.',
                      f'tab:s-fold-{size}', ['Model', 'Fold', '$AUC$', '$CSI$', '$F1$', '$\\kappa$', 'Sens.', 'Spec.', '$N_\\mathrm{test}$'], rows))
     g = F.groupby('Model')[['AUC', 'CSI']].agg(['mean', 'std'])
@@ -115,16 +132,18 @@ for f, cat in (('hand', False), ('flow_accumulation', False), ('Hgk_grouped', Tr
         if d.nodata is not None: a[a == d.nodata] = np.nan
     ok = ok0 & np.isfinite(a); v = a[ok]; fl = inv[ok] == 1
     if cat:
-        vr = np.round(v); bins = [(int(c), vr == c, f'class {int(c)}') for c in np.unique(vr)]
+        vr = np.round(v); bins = [(int(c), vr == c, f'{int(c)} {HGK[int(c)]}') for c in np.unique(vr)]
     else:
         q = np.unique(np.nanpercentile(v, np.linspace(0, 100, 11))); idx = np.digitize(v, q[1:-1])
-        bins = [(i, idx == i, f'{q[i]:.3g}--{q[i + 1]:.3g}') for i in range(len(q) - 1)]
+        bins = [(i, idx == i, f'{edge(q[i])}--{edge(q[i + 1])}') for i in range(len(q) - 1)]
     for i, m, lab in bins:
         fr = (fl[m].sum() / fl.sum()) / (m.sum() / len(v)) if m.sum() else np.nan
         rows.append([SHORT[f] + (' (flow path)' if f == 'hand' else ''), lab, f'{m.sum():,}'.replace(',', '\\,'), f'{fl[m].sum():,}'.replace(',', '\\,'), f'{fr:.3f}'])
 open(os.path.join(OUT, 'fr_changed.tex'), 'w').write(table(
-    'Frequency ratios of the three layers corrected in the input audit (Section~S16), computed as in Table~\\ref{tab:s-fr-full} '
-    '(1/10 scale, nearest neighbour, quantile bins for continuous factors). They replace the rows of these factors in that table.',
+    'Frequency ratios of the three layers corrected in the input audit (Section~\\ref{sec:s-audit}), computed as in Tables~\\ref{tab:s-fr-full} '
+    'and \\ref{tab:s-fr-cont} (every tenth row and column, quantile bins for continuous factors). They replace the first-version rows of '
+    'these factors in the deposited table. Because of the decimation the highest bins show no flood cells; at full resolution 28 flood '
+    'cells lie 115--173\\,m above their drainage and none higher.',
     'tab:s-fr-changed', ['Factor', 'Bin', 'Total cells', 'Flood cells', '$FR$'], rows, align='llrrr'))
 
 # ---- prevalence threshold -----------------------------------------------------------------------------------------------
@@ -181,12 +200,52 @@ for mode, cap, unit in (('buffer5000', 'Per-fold results of 50\\,km spatial bloc
                      [unit, 'Model', '$N_\\mathrm{train}$', '$N_\\mathrm{test}$', 'Flood share', '$AUC$', '$CSI$', '$POD$', 'Spec.'], rows, align='llrrrrrrr'))
 J = json.load(open(os.path.join(A, 'aoa_v2', 'summary.json')))
 K = pd.read_csv(os.path.join(A, 'aoa_v2', 'skill_by_di.csv'))
-rows = [[r.cv, r.DI_bin, f'{int(r.n):,}'.replace(',', '\\,'), f3(r.flood_share), f3(r.AUC)] for _, r in K.iterrows()]
+CV = {'block CV (08e)': '50\\,km blocks', 'leave-one-regime-out': 'Leave one regime out', 'block CV, 5 km buffer': '50\\,km blocks, 5\\,km buffer'}
+DI = lambda b: b.replace('-', '--').replace('%', '\\,\\%').replace('AOA', 'area')
+rows = [[CV[r.cv], DI(r.DI_bin), f'{int(r.n):,}'.replace(',', '\\,'), f3(r.flood_share), f3(r.AUC)] for _, r in K.iterrows()]
 out.append(table(f'Ensemble skill by dissimilarity index (share of the area-of-applicability threshold, {J["threshold"]:.3f}). '
                  f'{100 * J["inside"]:.1f}\\,\\% of Slovenia lies inside the area of applicability; '
                  f'{J["outside_km2"]:.0f}\\,km$^2$ lies outside. Buffered-design rows reuse the unbuffered index.',
-                 'tab:s-aoa', ['Design', 'DI bin', 'Samples', 'Flood share', '$AUC$'], rows, align='llrrr'))
+                 'tab:s-aoa', ['Design', 'Dissimilarity', 'Samples', 'Flood share', '$AUC$'], rows, align='llrrr'))
+Fp = pd.read_csv(os.path.join(A, 'transfer_v2', 'regime', 'failure_profile.csv'))
+pc = lambda v: f'{100 * v:.0f}'
+rows = [[r.regime, r.group, f'{int(r.n):,}'.replace(',', '\\,'), f'{r.hand_median:.1f}', f'{r.elevation_median:.0f}', pc(r.alluvial_or_gley_share),
+         pc(r.brown_or_rendzina_share), pc(r.quaternary_or_peat_share)] for _, r in Fp.iterrows()]
+out.append(table('Predictor profile of the two regime failures (leave-one-regime-out, ensemble, national threshold 0.57; stage 09p). '
+                 'Karst: withheld flood samples the models missed and detected. Sub-Pannonian: withheld non-flood samples they flagged and '
+                 'did not flag. HAND and Elev.: medians (m). Alluvial/gley: share of the samples (\\%) on alluvial and colluvial or gley '
+                 'and peat soils; brown/rendz.: on brown soils or rendzina; Quat./peat: on Quaternary sediments or organic and peat deposits.',
+                 'tab:s-regime-profile', ['Regime', 'Samples', '$n$', 'HAND', 'Elev.', 'Alluvial/gley', 'Brown/rendz.', 'Quat./peat'], rows,
+                 align='llrrrrrr', size='\\scriptsize'))
 open(os.path.join(OUT, 'transfer.tex'), 'w').write('\n'.join(out))
+
+# ---- per-unit skill (09_Analysis/arso_units, v2) -------------------------------------------------------------------------
+Us = pd.read_csv(os.path.join(ROOT, '_v2_view', '09_Analysis', 'arso_units', 'arso_unit_skill.csv'))
+Us = Us[(Us.model == 'Ensemble_mean') & Us.reported].sort_values('AUC')
+tx = lambda u: u.replace('Č', '\\v{C}').replace('č', '\\v{c}').replace('Š', '\\v{S}').replace('š', '\\v{s}').replace('Ž', '\\v{Z}').replace('ž', '\\v{z}')
+rows = [[tx(r.unit), f'{int(r.n):,}'.replace(',', '\\,'), f'{r.positives / r.n:.2f}', f3(r.AUC), f3(r.CSI_nat), f'{r.thr_loc:.2f}', f3(r.CSI_loc),
+         f'{r.csi_gap:+.3f}'] for _, r in Us.iterrows()]
+open(os.path.join(OUT, 'unitskill.tex'), 'w').write(table(
+    'Hold-out skill of the ensemble in the 25 ARSO hydrological warning units with flood samples (the Kras unit contains no mapped flood '
+    "extent), ordered by $AUC$. Flood share: share of the unit's hold-out samples that are floods. $CSI$ at the national threshold (0.57) "
+    'and at a threshold re-optimised within the unit, and the gain from re-optimising.', 'tab:s-unitskill',
+    ['Warning unit', 'Samples', 'Flood share', '$AUC$', '$CSI$ (0.57)', 'Local thr.', '$CSI$ (local)', 'Gain'], rows))
+
+# ---- frequency ratios of continuous factors left unchanged by the audit (09b, 1/10 scale) --------------------------------
+FRc = pd.read_csv(os.path.join(A, 'frequency_ratio.csv')).drop_duplicates(['Feature', 'Bin'])
+CONT = [('tri', 'TRI'), ('elevation', 'Elevation (m)'), ('Distance_to_River', 'Distance to river (m)'), ('River_Density', 'River density (km\\,km$^{-2}$)'),
+        ('Distance_to_Road', 'Distance to road (m)')]
+rows = []
+for f, lab in CONT:
+    g = FRc[FRc.Feature == f].sort_values('Bin')
+    up = [float(b.split('–')[1]) for b in g.Bin_Label]
+    rows.append([lab + ', upper edge'] + [edge(u) if u >= 10 else f'{u:.2f}' for u in up])
+    rows.append(['\\quad $FR$'] + [f'{v:.2f}' for v in g.FR])
+open(os.path.join(OUT, 'fr_continuous.tex'), 'w').write(table(
+    'Frequency ratios of the continuous factors discussed in the main text that the input audit left unchanged, by decile of the national '
+    'grid (every tenth row and column; D1 lowest). For each factor the first row gives the upper edge of the decile and the second its '
+    '$FR$. All factors and bins are in \\texttt{supp\\_tables/frequency\\_ratio\\_full\\_first\\_predictor\\_set.csv}.',
+    'tab:s-fr-cont', ['Factor'] + [f'D{i}' for i in range(1, 11)], rows, size='\\scriptsize').replace('\\setlength{\\tabcolsep}{4pt}', '\\setlength{\\tabcolsep}{3pt}'))
 
 # ---- operating curve --------------------------------------------------------------------------------------------------
 O = pd.read_csv(os.path.join(A, 'operating_curve', 'curve.csv'))

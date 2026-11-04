@@ -41,3 +41,4 @@ stage,script,date,start,end,duration_s,duration_human,status,source,notes
 09o_resolution_sensitivity,09o_resolution_sensitivity.py,2026-10-23,12:17:23,12:21:26,243,4m 3s,OK,manual,new stage: aggregation of v2 maps to 25/50/100 m
 05v2_lulc_ablation,05v2_train.py,2026-10-23,12:16:30,12:29:15,765,12m 45s,OK,manual,paired 1x ablation: v2_1x_abl_base and v2_1x_noLULC (DROP_FEATURES=LULC)
 08e_shift25000,08e_spatial_cv_v2.py,2026-10-23,12:13:14,13:15:16,3722,62m 2s,OK,manual,BLOCK_OFFSET_M=25000 SAMPLE_SET=v2: grid-origin sensitivity
+09p,09p_regime_failure_profile.py,2026-11-04,17:08:34,17:08:44,10,10s,OK,wall clock,"predictor profile of karst misses and sub-Pannonian false alarms (leave-one-regime-out)"
