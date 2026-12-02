@@ -140,6 +140,8 @@ stage reads.**
 | 09a | `classify_area_analysis.py` | Area per susceptibility class |
 | 09b | `analysis_fr_area.py` | Frequency ratio + class area statistics |
 | 09c | `subbasin_analysis.py` | Zonal statistics by sub-basin |
+| 09q | `09q_report_sites.py` | Civil-protection report sites to a local table (needs the restricted incident log; the table is not distributed) |
+| 09r | `09r_exposure.py` | Buildings and residents inside the inventory, flagged outside it, and neither (OSM buildings, Census 2021 1 km grid); summary tables in `09_Analysis/exposure/` |
 
 ### Stage 10 — Figures
 | # | Script | Purpose |
@@ -148,6 +150,9 @@ stage reads.**
 | 10b | `generate_maps_all_sizes.py` | Figures for every sample size |
 | 10c | `fix_comparison_maps.py` | Fix legend overlap in comparison figures |
 | 10d | `setup_manuscript_folder.py` | Assemble the manuscript folder |
+| 10f | `10f_nh_flowchart.py` | Methodological framework (Natural Hazards version) |
+| 10h | `10h_nh_house_figures.py` | All Natural Hazards figures from saved results; style in `pubstyle.py` |
+| 10p | `10p_conditioning_factor_maps.py` | Conditioning-factor maps |
 
 ### Stage 11 — Documentation *(run last)*
 | # | Script | Purpose |

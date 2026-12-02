@@ -1,0 +1,13 @@
+reports,cls,n_sites,buildings,per_1000_buildings
+"river-flood, all",A,2602,56125,46.361
+"river-flood, all",B,2124,122791,17.298
+"river-flood, all",C,2895,789885,3.665
+"river-flood, Aug 2023",A,1920,56125,34.209
+"river-flood, Aug 2023",B,1471,122791,11.98
+"river-flood, Aug 2023",C,1605,789885,2.032
+pluvial,A,1917,56125,34.156
+pluvial,B,3298,122791,26.859
+pluvial,C,11418,789885,14.455
+wind/snow/ice (comparison),A,1590,56125,28.33
+wind/snow/ice (comparison),B,3464,122791,28.211
+wind/snow/ice (comparison),C,23870,789885,30.22

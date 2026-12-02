@@ -1,0 +1,6 @@
+OSM layers: gis_osm_places_free, gis_osm_traffic_free, gis_osm_pois_free, gis_osm_natural_free, gis_osm_transport_free, gis_osm_pofw_free, gis_osm_roads_free, gis_osm_waterways_free, gis_osm_railways_free, gis_osm_traffic_a_free, gis_osm_buildings_a_free, gis_osm_pois_a_free, gis_osm_landuse_a_free, gis_osm_water_a_free, gis_osm_transport_a_free, gis_osm_pofw_a_free, gis_osm_places_a_free, gis_osm_natural_a_free, gis_osm_protected_areas_a_free, gis_osm_adminareas_a_free
+buildings >= 10 m2: 978137 (residential-type 882499); total footprint 167.5 km2
+buildings inside Slovenia grid: 968801  (1672 s)
+census population (SI cells): 2143849; allocated to buildings 2097940 (97.9 %); kept at cell centres 30752
+national share 65+: 0.2075, under 15: 0.1500
+river-flood reports per 1000 buildings: A 46.4, B 17.3, C 3.7; comparison A 28.3, B 28.2, C 30.2; B/C ratio 4.72 (comparison 0.93)

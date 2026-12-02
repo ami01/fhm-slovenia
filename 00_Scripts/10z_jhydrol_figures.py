@@ -1,13 +1,12 @@
 """
 10z — Figures revised for the Journal of Hydrology package (2026-11-04), written straight into Manuscript/JHydrol/figures.
 Reuses the existing builders and changes only what the pre-submission check asked for:
-  main  Fig02_conditioning_factors      10p with the corrected predictor stack (01_Input_Features_v2) and SPI on a log scale
+  main  Fig02_conditioning_factors      10p with the corrected predictor stack (01_Input_Features) and SPI on a log scale
         Fig03_methodological_framework  10y bands, with the output-resolution test in the sensitivity box
         Fig10_operating_curve           09m plot redrawn from 09_Analysis/operating_curve/curve.csv; panel letters instead of
                                         titles, labels placed next to their points
-  supp  FigS26_correlation_heatmap      10s heatmap with the nominal factors (soil, lithology, hydrogeology, land use) blanked
-        FigS28_lulc_encoding_study      10s box plots with plain variant names
-    python 00_Scripts/10z_jhydrol_figures.py [fig02 fig03 fig10 s26 s28]
+  supp  FigS01_correlation_heatmap      10s heatmap of the 16 continuous factors (nominal soil, lithology, hydrogeology, land use left out)
+    python 00_Scripts/10z_jhydrol_figures.py [fig02 fig03 fig10 s26]
 """
 import importlib.util, os, sys
 import numpy as np, pandas as pd
@@ -32,7 +31,7 @@ def fig02():
     src = src.replace("unit = 'log$_{10}$ cells'", "unit = 'log$_{10}$ ' + unit").replace("if __name__ == '__main__':", 'if False:')
     m = {'__file__': os.path.join(HERE, '10p_conditioning_factor_maps.py'), '__name__': 'f10p'}
     exec(compile(src, '10p_conditioning_factor_maps.py', 'exec'), m)
-    m['FEAT'] = os.path.join(ROOT, '01_Input_Features_v2')
+    m['FEAT'] = os.path.join(ROOT, '01_Input_Features')
     m['OUT'] = OUT_M
     m['FACTORS'] = [f if f[0] != 'spi' else ('spi', 'SPI', 'index', 'Purples', 'log') for f in m['FACTORS']]
     m['main']()
@@ -47,7 +46,7 @@ def fig03():
     f.BANDS = [b if b[0] != 'F' else (b[0], b[1], b[2], b[3], b[4], [
         ('SHAP, 20 attributions', 'four learners × five samples; rank stability'),
         ('Frequency ratio', 'model-free, every bin of every factor'),
-        ('Sensitivity tests', 'output resolution, land-use ablation, encodings, class ratio, Q500 target')]) for b in f.BANDS]
+        ('Sensitivity tests', 'output resolution, categorical encodings, class ratio, Q500 target')]) for b in f.BANDS]
     refs = {'A': '§2.1–2.4', 'B': '§2.3', 'C': '§3.1', 'D': '§3.2', 'E': '§3.3–3.4', 'F': '§3.5; Suppl.', 'G': '§3.5'}
     f.fig03(refs=refs, out_dir=OUT_M, stem='Fig03_methodological_framework')
 
@@ -87,40 +86,21 @@ def s26():
     f = load('f10s', '10s_jem_final_figures.py')
     c = pd.read_csv(os.path.join(ROOT, '02_Collinearity', 'correlation_final.csv'), index_col=0)
     nominal = ['Pedoloska_grouped', 'lito_poly_250_d96_grouped', 'Hgk_grouped', 'LULC']
+    # Pearson r on class codes is meaningless, so the nominal factors are left out (not blanked: blank rows read as missing)
+    keep = [k for k in c.index if k not in nominal]
+    c = c.loc[keep, keep]
     lab = [f.S.feature(f.SHORT.get(k, k), short=True) for k in c.index]
-    nom = np.array([k in nominal for k in c.index])
-    mask = np.triu(np.ones_like(c, bool), 1) | nom[:, None] | nom[None, :]
+    mask = np.triu(np.ones_like(c, bool), 1)
     c.index = lab; c.columns = lab
-    fig, ax = plt.subplots(figsize=(f.SUP_W, f.SUP_W * 0.9), layout='constrained')
+    fig, ax = plt.subplots(figsize=(f.SUP_W, f.SUP_W * 0.85), layout='constrained')
     sns.heatmap(c, mask=mask, annot=True, fmt='.2f', cmap='RdYlBu_r', center=0, vmin=-1, vmax=1, linewidths=0.4,
-                linecolor='white', annot_kws={'size': 5.6}, ax=ax, square=True, cbar_kws={'shrink': 0.6, 'label': 'Pearson $r$'})
+                linecolor='white', annot_kws={'size': 6.2}, ax=ax, square=True, cbar_kws={'shrink': 0.6, 'label': 'Pearson $r$'})
     ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha='right', fontsize=6.8)
     ax.set_yticklabels(ax.get_yticklabels(), rotation=0, fontsize=6.8)
-    f.save(fig, os.path.join(OUT_S, 'FigS26_correlation_heatmap.png'), dpi=f.SUP_DPI)
+    f.save(fig, os.path.join(OUT_S, 'FigS01_correlation_heatmap.png'), dpi=f.SUP_DPI)
 
 
-def s28():
-    f = load('f10s', '10s_jem_final_figures.py')
-    df = pd.read_csv(os.path.join(ROOT, '05_Results', 'lulc_encoding_study.csv'))
-    order = ['baseline19', 'ordinal20', 'onehot', 'fractions']
-    names = ['without\nland use', 'integer\ncodes', 'one-hot', 'class\nfractions']
-    colors = ['#9E9E9E', '#D32F2F', '#2196F3', '#4CAF50']
-    base = df[df.variant == 'baseline19']
-    fig, axes = plt.subplots(2, 2, figsize=(f.SUP_W, 4.8), layout='constrained')
-    for k, (ax, m) in enumerate(zip(axes.flat, ['AUC', 'CSI', 'F1', 'Kappa'])):
-        bp = ax.boxplot([df[df.variant == v][m].values for v in order], tick_labels=names, patch_artist=True, widths=0.55)
-        for p_, c in zip(bp['boxes'], colors):
-            p_.set_facecolor(c); p_.set_alpha(0.55)
-        ax.axhline(base[m].mean(), color='#9E9E9E', ls='--', lw=0.9)
-        ax.grid(alpha=0.3, axis='y'); ax.tick_params(labelsize=6.5)
-        ax.set_ylabel(f.S.metric(m))
-        f.plabel(ax, 'abcd'[k])
-    fig.legend(handles=[mlines.Line2D([], [], color='#9E9E9E', ls='--', lw=0.9, label='ten-seed mean without land use')],
-               loc='outside lower center', fontsize=6.8, frameon=False)
-    f.save(fig, os.path.join(OUT_S, 'FigS28_lulc_encoding_study.png'), dpi=f.SUP_DPI)
-
-
-BUILD = {'fig02': fig02, 'fig03': fig03, 'fig10': fig10, 's26': s26, 's28': s28}
+BUILD = {'fig02': fig02, 'fig03': fig03, 'fig10': fig10, 's26': s26}
 if __name__ == '__main__':
     for k in sys.argv[1:] or list(BUILD):
         print('[%s]' % k, flush=True); BUILD[k]()

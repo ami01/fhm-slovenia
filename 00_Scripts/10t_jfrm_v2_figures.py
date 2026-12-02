@@ -75,12 +75,12 @@ def v2_fig_maps():
     # distinct hue and lightness per count (viridis steps); 0 stays a neutral grey
     cl = ['#E6E6E6', '#FDE725', '#5EC962', '#3B528B', '#440154']
     # national share of each agreement count: the table behind the 76.1 % / 16.4 % in the text
-    st = pd.read_csv(os.path.join(A, 'overflag_v2', 'agreement4.csv')).sort_values('n_models')
+    st = pd.read_csv(os.path.join(A, 'overflag', 'agreement4.csv')).sort_values('n_models')
     pct = 100 * st.share.values
     names = ['0 of 4', '1', '2', '3', 'all 4']
     x = gap
     ax = ax_at(x, y3, hw, hh)
-    ax.imshow(_map(os.path.join(A, 'overflag_v2', 'agreement4_binary.tif')), cmap=ListedColormap(cl),
+    ax.imshow(_map(os.path.join(A, 'overflag', 'agreement4_binary.tif')), cmap=ListedColormap(cl),
               norm=BoundaryNorm(np.arange(-0.5, 5), 5), interpolation='nearest')
     ax.set_title('Learners classifying the cell flood-prone', fontsize=7.4, fontweight='bold', pad=2)
     ax.axis('off')

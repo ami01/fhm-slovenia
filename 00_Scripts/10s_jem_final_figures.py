@@ -202,13 +202,14 @@ def fig01():
     ax.set_xticks(xt); ax.set_xticklabels(xl)
     ax.set_yticks(yt); ax.set_yticklabels(yl, rotation=90, va='center')
     ax.tick_params(labelsize=5.8, length=2, pad=1.5)
+    X1 = X1 + 22e3                       # room for the HUNGARY label at 8 pt (NH, 2026-12-02)
     ax.set_xlim(X0, X1); ax.set_ylim(Y0, Y1)
     for sp in ax.spines.values():
         sp.set_linewidth(0.6); sp.set_color('0.35')
 
     # neighbour labels placed in national-grid metres, inside the frame
     for name, x, y in (('AUSTRIA', 480e3, 190e3), ('ITALY', 352e3, 135e3),
-                       ('HUNGARY', 638e3, 186e3), ('CROATIA', 600e3, 72e3),
+                       ('HUNGARY', 652e3, 186e3), ('CROATIA', 600e3, 72e3),
                        ('Adriatic\nSea', 364e3, 27e3)):
         ax.text(x, y, name, fontsize=6.0 if name.isupper() else 5.6,
                 color='#6b6760' if name.isupper() else '#4f7390', style='italic',
@@ -450,7 +451,7 @@ def fig04():
 def fig08():
     import geopandas as gpd
     from scipy.stats import spearmanr
-    units = gpd.read_file(os.path.join(ROOT, 'geo_static.json')).to_crs(3794)
+    units = gpd.read_file(os.path.join(ROOT, '00_External_Data', 'geo_static.json')).to_crs(3794)
     sk = pd.read_csv(os.path.join(A, 'arso_units', 'arso_unit_skill.csv'))
     sp = pd.read_csv(os.path.join(A, 'arso_units', 'arso_unit_support.csv'))
     e = sk[sk.model == 'Ensemble_mean'].merge(sp[['unit', 'prevalence']], on='unit')
