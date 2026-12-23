@@ -1,11 +1,11 @@
 """
 06v2 — National prediction with the models of 05v2_train (review 2026-10-09).
 =============================================================================
-    FEATURE_SET=v2 python 00_Scripts/06v2_predict.py
-Reads the 20 selected layers from 01_Input_Features[_v2] in row blocks, applies the same log1p transform as
+    MODEL_TAG=10x python 00_Scripts/06v2_predict.py
+Reads the 20 selected layers from 01_Input_Features in row blocks, applies the same log1p transform as
 05v2_train (flow accumulation, SPI, LS factor), and writes per model:
-    06_Probability_Maps_v2/<set>/FSM_<model>_probability.tif   (float32, nodata -9999)
-    07_Classified_Maps_v2/<set>/FSM_<model>_binary.tif          (uint8 0/1, nodata 255; threshold from the validation split)
+    06_Probability_Maps/<set>/FSM_<model>_probability.tif   (float32, nodata -9999)
+    07_Classified_Maps/<set>/FSM_<model>_binary.tif          (uint8 0/1, nodata 255; threshold from the validation split)
 Valid cells = inventory raster valid (inside Slovenia) and every feature finite.
 """
 import json, os, time, warnings
@@ -16,11 +16,10 @@ import xgboost as xgb
 from catboost import CatBoostClassifier
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SET = os.environ.get('FEATURE_SET', 'v2')
-TAG = os.environ.get('MODEL_TAG', SET)                 # model folder, e.g. v2_hardneg
-FDIR = os.path.join(ROOT, '01_Input_Features' if SET == 'v1' else '01_Input_Features_v2')
-MDL = os.path.join(ROOT, '04_Models_v2', TAG)
-PDIR, CDIR = os.path.join(ROOT, '06_Probability_Maps_v2', TAG), os.path.join(ROOT, '07_Classified_Maps_v2', TAG)
+TAG = os.environ.get('MODEL_TAG', '10x')                # model folder, e.g. 10x_hardneg
+FDIR = os.path.join(ROOT, '01_Input_Features')
+MDL = os.path.join(ROOT, '04_Models', TAG)
+PDIR, CDIR = os.path.join(ROOT, '06_Probability_Maps', TAG), os.path.join(ROOT, '07_Classified_Maps', TAG)
 for d in (PDIR, CDIR): os.makedirs(d, exist_ok=True)
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
 meta = json.load(open(os.path.join(MDL, 'thresholds.json'))); THR, LOG = meta['thresholds'], meta['log_features']

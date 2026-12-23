@@ -3,8 +3,7 @@ House style for journal figures (all manuscripts under /home/arora/manuscripts).
 
 Why: matplotlib's defaults (DejaVu Sans, 10 pt, tab10/Material colours, mathtext
 italics in a different face, bold descriptive panel titles, '10^1' log ticks, alpha-0.3
-grids on every axis) are recognisable at a glance, and two journals desk-rejected
-papers drawn that way in November 2026.  Springer, Elsevier and Wiley all ask for
+grids on every axis) are recognisable at a glance.  Springer, Elsevier and Wiley all ask for
 Helvetica/Arial lettering of 8-12 pt at final size, consistent across figures.
 
 Usage (new scripts):

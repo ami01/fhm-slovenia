@@ -1,0 +1,2 @@
+zoom window D96/TM (xmin, ymin, xmax, ymax): [442247, 101851, 472247, 131851]
+river-flood reports outside inventory in window: 1420 (Aug 2023: 1227), flagged share 0.488

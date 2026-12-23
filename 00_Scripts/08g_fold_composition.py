@@ -1,7 +1,7 @@
 """
 08g — Composition of the spatial cross-validation folds (co-author review 2026-10-22).
 =====================================================================================
-Reconstructs the 08e / 08f fold design from the v2 samples (03_Samples_v2/v2, train + test pooled, as in 08e) and
+Reconstructs the 08e / 08f fold design from the v2 samples (03_Samples/10x, train + test pooled, as in 08e) and
 reports, per fold: number of 50 km blocks, test and training sizes, flood counts and prevalence, the training samples
 removed by the 5 km buffer of 08f (count and %), and the distance from each test sample to the nearest training sample
 before and after buffering. Also records the origin of the block grid and, for the source flood-hazard polygons
@@ -11,7 +11,7 @@ samples to more than one fold.
 Block assignment is identical to 08e/08f: bx = floor((x - min x) / 50 km), by = floor((y - min y) / 50 km),
 fold = (2 bx + by) mod 5 + 1, with min x / min y taken over the pooled samples.
 
-Outputs → 09_Analysis/spatial_cv_v2/fold_composition/{fold_composition.csv, polygon_crossing.csv, grid.json}
+Outputs → 09_Analysis/spatial_cv/fold_composition/{fold_composition.csv, polygon_crossing.csv, grid.json}
 """
 import json, os
 import numpy as np, pandas as pd, geopandas as gpd
@@ -19,10 +19,10 @@ from scipy.spatial import cKDTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLY_DIR = os.environ.get('POLY_DIR', '/home/arora/FSM_Slovenia/FSM_Pipeline_LULC_archive/Vectors/Flooded_Areas')
-OUT = os.path.join(ROOT, '09_Analysis', 'spatial_cv_v2', 'fold_composition'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(ROOT, '09_Analysis', 'spatial_cv', 'fold_composition'); os.makedirs(OUT, exist_ok=True)
 BLOCK, BUF = 50_000, 5_000
 
-df = pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', 'v2', f'samples_{k}.parquet'),
+df = pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples', '10x', f'samples_{k}.parquet'),
                                 columns=['label', 'x_3794', 'y_3794']) for k in ('train', 'test')], ignore_index=True)
 x0, y0 = float(df.x_3794.min()), float(df.y_3794.min())
 df['bx'] = ((df.x_3794 - x0) // BLOCK).astype(int); df['by'] = ((df.y_3794 - y0) // BLOCK).astype(int)

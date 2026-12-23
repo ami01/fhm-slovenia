@@ -19,7 +19,7 @@ Note: training and test blocks share edges (no buffer), so this is spatial block
 SAMPLE_SET=v1|v2 uses the 05v2_train samples and thresholds (output folder <size>_<set>).
 BLOCK_OFFSET_M=<m> shifts the block-grid origin by that distance in x and y (sensitivity to the grid origin, co-author
 review 2026-10-22; output folder gets the suffix _shift<m>). Default 0 = the published folds.
-Outputs → 09_Analysis/spatial_cv_v2/<size>[_<set>]/: per_fold_metrics.csv, mean_metrics.csv, fold_predictions.parquet,
+Outputs → 09_Analysis/spatial_cv/<size>[_<set>]/: per_fold_metrics.csv, mean_metrics.csv, fold_predictions.parquet,
           ablation_rf.csv, run_meta.json
 """
 import gc, json, os, sys, time, warnings
@@ -39,14 +39,14 @@ SIZE = os.environ.get('MAP_SIZE', '10x')
 SAMPLES_TRAIN = os.path.join(ROOT, '03_Samples', f'samples_train_{SIZE}.csv' if SIZE != '1x' else 'samples_train.csv')
 SAMPLES_TEST = os.path.join(ROOT, '03_Samples', f'samples_test_{SIZE}.csv' if SIZE != '1x' else 'samples_test.csv')
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
-SET = os.environ.get('SAMPLE_SET')               # None = production samples/thresholds; 'v1'/'v2' = 05v2_train outputs
+SET = os.environ.get('SAMPLE_SET', SIZE)          # 05v2_train run folder (1x ... 10x, 10x_hardneg)
 if SET:
     import json as _json
-    THR = pd.Series(_json.load(open(os.path.join(ROOT, '04_Models_v2', SET, 'thresholds.json')))['thresholds'])
-    OUT = os.path.join(ROOT, '09_Analysis', 'spatial_cv_v2', f'{SIZE}_{SET}')
+    THR = pd.Series(_json.load(open(os.path.join(ROOT, '04_Models', SET, 'thresholds.json')))['thresholds'])
+    OUT = os.path.join(ROOT, '09_Analysis', 'spatial_cv', SET)
 else:
     THR = pd.read_csv(os.path.join(ROOT, '08_Validation', SIZE, 'threshold_summary.csv')).set_index('Model').CSI_threshold
-    OUT = os.path.join(ROOT, '09_Analysis', 'spatial_cv_v2', SIZE)
+    OUT = os.path.join(ROOT, '09_Analysis', 'spatial_cv', SIZE)
 OFFSET = float(os.environ.get('BLOCK_OFFSET_M', 0))
 if OFFSET: OUT += f'_shift{int(OFFSET)}'
 os.makedirs(OUT, exist_ok=True)
@@ -56,7 +56,7 @@ SUBSTRATE = ['Pedoloska_grouped', 'lito_poly_250_d96_grouped', 'Hgk_grouped']
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 np.random.seed(SEED); torch.manual_seed(SEED)
 
-df = (pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', SET, f'samples_{k}.parquet')) for k in ('train', 'test')],
+df = (pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples', SET, f'samples_{k}.parquet')) for k in ('train', 'test')],
                 ignore_index=True) if SET else pd.concat([pd.read_csv(SAMPLES_TRAIN), pd.read_csv(SAMPLES_TEST)], ignore_index=True))
 df['bx'] = ((df.x_3794 - df.x_3794.min() + OFFSET) // BLOCK_SIZE).astype(int)
 df['by'] = ((df.y_3794 - df.y_3794.min() + OFFSET) // BLOCK_SIZE).astype(int)

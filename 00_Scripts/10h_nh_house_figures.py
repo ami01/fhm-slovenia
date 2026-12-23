@@ -13,6 +13,9 @@ builders under pubstyle.use(enforce=True), which forces the face and an 8 pt min
     python3 00_Scripts/10h_nh_house_figures.py [names ...]     # default: all
 
 Outputs: Manuscript/NH/figures/{main,supplementary}/<name>.{pdf,png}
+
+The NH figures are frozen at the v1.1.0 results (submitted record).  The report test was corrected on
+2026-12-23; the corrected figures are drawn by 10zf_ese_report_figures.py.  Do not rerun fig07 here.
 """
 import os, sys, json, warnings, importlib.util
 warnings.filterwarnings('ignore')

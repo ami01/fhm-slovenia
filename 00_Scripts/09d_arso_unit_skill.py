@@ -78,7 +78,7 @@ for m in MODELS:
     print('  sampled %s' % m, flush=True)
 valid = np.all([~np.isnan(probs[m]) for m in MODELS], axis=0)
 
-units = gpd.read_file(os.path.join(ROOT, 'geo_static.json')).to_crs(3794)
+units = gpd.read_file(os.path.join(ROOT, '00_External_Data', 'geo_static.json')).to_crs(3794)
 units['area_km2'] = units.geometry.area / 1e6
 pts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(xs, ys), crs=3794)
 j = gpd.sjoin(pts, units[['ime', 'geometry']], how='left', predicate='within')

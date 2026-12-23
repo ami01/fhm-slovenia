@@ -3,7 +3,7 @@
 ==================================================================================================================
 For the ensemble probability map of each model set and thresholds 0.05-0.95: base-rate CSI / POD / FAR / FBI against the
 inventory (all valid cells, via probability histograms), and the share of river-flood incident sites outside the
-inventory and of wind/snow/ice comparison sites that the binary map flags (exact cell; and within 50 m).
+inventory and of wind/snow/ice comparison sites outside it that the binary map flags (exact cell; and within 50 m).
 Shows the trade-off between matching an incomplete inventory and finding flood terrain it misses.
     PYTHONPATH=<dir with openpyxl> python 00_Scripts/09m_operating_curve.py
 Outputs → 09_Analysis/operating_curve/curve.csv, fig_operating_curve.{png,pdf}
@@ -14,10 +14,10 @@ from scipy.ndimage import maximum_filter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, '09_Analysis', 'operating_curve'); os.makedirs(OUT, exist_ok=True)
-SETS = {'balanced sampling (adopted)': 'v2', 'hard-negative sampling (sensitivity test)': 'v2_hardneg'}
+SETS = {'balanced sampling (adopted)': '10x', 'hard-negative sampling (sensitivity test)': '10x_hardneg'}
 TS = np.round(np.r_[np.arange(0.05, 0.951, 0.01), 0.885], 3); TS.sort()
 
-ev = pd.read_excel(os.path.join(ROOT, 'Events_natural-disasters_2005-2026_all-atts.xlsx'),
+ev = pd.read_excel(os.path.join(ROOT, '00_External_Data', 'Events_natural-disasters_2005-2026_all-atts.xlsx'),
                    usecols=['WGSLat', 'WGSLon', 'SkupinaDogodka', 'Dogodek']).dropna(subset=['WGSLat', 'WGSLon'])
 ev['key'] = ev.WGSLat.round(5).astype(str) + ',' + ev.WGSLon.round(5).astype(str)
 fl = ev[ev.Dogodek == 'poplave ob vodotokih']; fl = fl[fl.key.map(ev[ev.Dogodek.isin(
@@ -35,10 +35,11 @@ def rc(lon, lat):
 
 
 fr, fc = rc(s.WGSLon.values, s.WGSLat.values); out = inv[fr, fc] == 0; fr, fc = fr[out], fc[out]
-cr, cc = rc(ct.WGSLon.values, ct.WGSLat.values)
+cr, cc = rc(ct.WGSLon.values, ct.WGSLat.values); out = inv[cr, cc] == 0; cr, cc = cr[out], cc[out]     # both classes outside (2026-12-23)
+print(f'{len(fr):,} flood and {len(cr):,} comparison sites outside the inventory')
 rows = []
 for label, tag in SETS.items():
-    with rasterio.open(os.path.join(ROOT, '06_Probability_Maps_v2', tag, 'FSM_Ensemble_mean_probability.tif')) as d:
+    with rasterio.open(os.path.join(ROOT, '06_Probability_Maps', tag, 'FSM_Ensemble_mean_probability.tif')) as d:
         p = d.read(1)
     ok = ok0 & (p != -9999)
     o = inv[ok] == 1; pv = p[ok]

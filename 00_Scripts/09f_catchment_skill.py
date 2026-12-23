@@ -66,7 +66,7 @@ for m in MODELS:
 valid = np.all([~np.isnan(probs[m]) for m in MODELS], axis=0)
 print('test points: %d (valid %d)' % (len(df), valid.sum()), flush=True)
 
-cat = gpd.read_file(os.path.join(ROOT, 'CN_zonal_stats_227catchments.gpkg')).to_crs(3794)
+cat = gpd.read_file(os.path.join(ROOT, '00_External_Data', 'CN_zonal_stats_227catchments.gpkg')).to_crs(3794)
 cat['area_km2'] = cat.geometry.area / 1e6
 pts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(xs, ys), crs=3794)
 j = gpd.sjoin(pts, cat[['CATCH_ID', 'geometry']], how='left', predicate='within')

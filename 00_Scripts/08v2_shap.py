@@ -2,7 +2,7 @@
 08v2 — SHAP for the v2 models at all five sample sizes (review 2026-10-09). Same recipe as 08d:
 RF TreeExplainer (tree_path_dependent, 1,000 test samples), XGBoost native pred_contribs (3,000), CatBoost
 TreeExplainer (3,000), DNN GradientExplainer (1,000; 300 background). Positive-class attributions, mean |SHAP|.
-    python 00_Scripts/08v2_shap.py   -> 09_Analysis/shap_v2/shap_importance_all_sizes.csv, rank_comparison.csv
+    python 00_Scripts/08v2_shap.py   -> 09_Analysis/shap/shap_importance_all_sizes.csv, rank_comparison.csv
 """
 import json, os, warnings
 warnings.filterwarnings('ignore')
@@ -10,7 +10,7 @@ import joblib, numpy as np, pandas as pd, shap, torch, torch.nn as nn, xgboost a
 from catboost import CatBoostClassifier
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '09_Analysis', 'shap_v2'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(ROOT, '09_Analysis', 'shap'); os.makedirs(OUT, exist_ok=True)
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
 SIZES, SEED = ['1x', '2x', '3x', '4x', '10x'], 42
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -34,9 +34,9 @@ def pos(v):          # TreeExplainer may return (n, f, 2) or a list per class
 
 rows = []
 for size in SIZES:
-    tag = 'v2' if size == '10x' else f'v2_{size}'
-    mdl = os.path.join(ROOT, '04_Models_v2', tag)
-    te = pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', tag, 'samples_test.parquet'))
+    tag = size
+    mdl = os.path.join(ROOT, '04_Models', tag)
+    te = pd.read_parquet(os.path.join(ROOT, '03_Samples', tag, 'samples_test.parquet'))
     X = te[FEATURES].values.astype(np.float32); rng = np.random.default_rng(SEED)
     i1k, i3k, ibg = (rng.choice(len(X), n, replace=False) for n in (1000, 3000, 300))
     rf = joblib.load(os.path.join(mdl, 'model_rf.pkl'))

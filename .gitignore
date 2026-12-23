@@ -72,3 +72,11 @@ _v2_view/
 
 # Zenodo data deposit staging (12a_zenodo_package.py); uploaded to Zenodo, never committed
 Zenodo_data/
+
+# Third-party input data (see DATA_AVAILABILITY.md)
+00_External_Data/
+
+# Large or sample-level intermediates (regenerable by 05v2, 08e, 08f, 09k)
+*.npy
+*.parquet
+Manuscript/

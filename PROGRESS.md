@@ -1,4 +1,4 @@
-# FSM Slovenia — LULC Run Progress
+# FSM Slovenia — Pipeline Progress
 
 **Period:** 2026-07-27 → 2026-07-30
 **Goal:** add a land-use/land-cover conditioning factor derived from RABA 2026-06-30 to

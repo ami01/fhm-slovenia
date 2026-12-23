@@ -47,7 +47,7 @@ from scipy.stats import pearsonr, spearmanr, rankdata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZE = os.environ.get('MAP_SIZE', '10x')
-GPKG = os.path.join(ROOT, 'CN_zonal_stats_227catchments.gpkg')
+GPKG = os.path.join(ROOT, '00_External_Data', 'CN_zonal_stats_227catchments.gpkg')
 BIN  = os.path.join(ROOT, '07_Classified_Maps', SIZE, 'FSM_Ensemble_mean_binary.tif')
 REF  = os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif')
 OUT  = os.path.join(ROOT, '09_Analysis', 'cn_corroboration')

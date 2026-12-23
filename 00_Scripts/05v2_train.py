@@ -1,10 +1,10 @@
 """
 05v2 — Retrain the four learners + ensemble with corrected data and a leak-free protocol (review 2026-10-09).
 ==========================================================================================================
-    FEATURE_SET=v2 python 00_Scripts/05v2_train.py      (v1 = original rasters, same corrected protocol)
+    MAP_SIZE=10x python 00_Scripts/05v2_train.py        (run folder TAG, default = MAP_SIZE)
 
 Same sample points, labels and train/test split as the production 10x run (03_Samples/samples_{train,test}_10x.csv).
-Features are re-extracted at those points from 01_Input_Features (v1) or 01_Input_Features_v2 (v2: flow-path HAND,
+Features are re-extracted at those points from 01_Input_Features (v1) or 01_Input_Features (v2: flow-path HAND,
 re-routed flow accumulation, fixed hydrogeology), so the only differences between runs are the data and protocol.
 
 Protocol fixes vs 05c (production):
@@ -15,8 +15,8 @@ Protocol fixes vs 05c (production):
     this, the DNN is not.
 Learner settings are those of 05c (RF 300 trees depth 20 leaf 5; XGBoost/CatBoost 1000 rounds lr 0.05 depth 8,
 early stopping 30; DNN 128-64-32-16 BN dropout 0.3, Adam 1e-3, cosine, batch 4096, 200 epochs, patience 20).
-Outputs → 04_Models_v2/<set>/ (models, scaler, thresholds.json), 05_Results_v2/<set>/metrics_holdout.csv,
-          03_Samples_v2/<set>/samples_{train,test}.parquet
+Outputs → 04_Models/<set>/ (models, scaler, thresholds.json), 05_Results/<set>/metrics_holdout.csv,
+          03_Samples/<set>/samples_{train,test}.parquet
 """
 import gc, json, os, time, warnings
 warnings.filterwarnings('ignore')
@@ -31,18 +31,17 @@ import torch, torch.nn as nn, torch.optim as optim
 from torch.utils.data import TensorDataset, DataLoader
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SET = os.environ.get('FEATURE_SET', 'v2')
 SIZE = os.environ.get('MAP_SIZE', '10x')            # 1x (50 k per class) … 10x (500 k per class), nested samples
-TAG = os.environ.get('TAG') or (SET if SIZE == '10x' else f'{SET}_{SIZE}')
+TAG = os.environ.get('TAG') or SIZE                  # run folder: 1x ... 10x, or e.g. 10x_hardneg
 TRAIN_CSV = os.environ.get('TRAIN_CSV')                # e.g. samples_train_10x_hardneg.csv (03h)
-FDIR = os.path.join(ROOT, '01_Input_Features' if SET == 'v1' else '01_Input_Features_v2')
+FDIR = os.path.join(ROOT, '01_Input_Features')
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
-DROP = [f for f in os.environ.get('DROP_FEATURES', '').split(',') if f]   # ablation, e.g. DROP_FEATURES=LULC TAG=v2_1x_noLULC
+DROP = [f for f in os.environ.get('DROP_FEATURES', '').split(',') if f]   # ablation, e.g. DROP_FEATURES=LULC TAG=1x_ablation_noLULC
 ALL_FEATURES = FEATURES                     # extraction and NaN-dropping use all, so ablation rows are paired
 FEATURES = [f for f in FEATURES if f not in DROP]
 LOG = ['flow_accumulation', 'spi', 'ls_factor']
 SEED = 42
-MDL, RES, SMP = (os.path.join(ROOT, d, TAG) for d in ('04_Models_v2', '05_Results_v2', '03_Samples_v2'))
+MDL, RES, SMP = (os.path.join(ROOT, d, TAG) for d in ('04_Models', '05_Results', '03_Samples'))
 for d in (MDL, RES, SMP): os.makedirs(d, exist_ok=True)
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 np.random.seed(SEED); torch.manual_seed(SEED)
@@ -65,7 +64,7 @@ tr = extract(pd.read_csv(os.path.join(ROOT, '03_Samples', TRAIN_CSV or f'samples
 te = extract(pd.read_csv(os.path.join(ROOT, '03_Samples', f'samples_test{_sfx}.csv')))
 for n, d in (('train', tr), ('test', te)):
     bad = d[FEATURES].isna().any(axis=1)
-    print(f'{SET} {n}: {len(d):,} samples, {bad.sum()} with missing features (dropped)', flush=True)
+    print(f'{TAG} {n}: {len(d):,} samples, {bad.sum()} with missing features (dropped)', flush=True)
 tr = tr.dropna(); te = te.dropna()
 tr.to_parquet(os.path.join(SMP, 'samples_train.parquet'), index=False); te.to_parquet(os.path.join(SMP, 'samples_test.parquet'), index=False)
 
@@ -148,7 +147,7 @@ torch.save(state, os.path.join(MDL, 'model_dnn.pt')); print(f'DNN best epoch {be
 P_va['Ensemble_mean'] = np.mean([P_va[k] for k in ('RF', 'XGBoost', 'CatBoost', 'DNN')], 0)
 P_te['Ensemble_mean'] = np.mean([P_te[k] for k in ('RF', 'XGBoost', 'CatBoost', 'DNN')], 0)
 thr = {k: csi_threshold(y_va, p) for k, p in P_va.items()}
-json.dump(dict(thresholds=thr, feature_set=SET, size=SIZE, log_features=LOG, n_train=len(X_tr), n_val=len(X_va), n_test=len(X_te),
+json.dump(dict(thresholds=thr, size=SIZE, log_features=LOG, n_train=len(X_tr), n_val=len(X_va), n_test=len(X_te),
                dnn_best_epoch=best_ep, minutes=(time.time() - t_all) / 60), open(os.path.join(MDL, 'thresholds.json'), 'w'), indent=2)
 M = pd.DataFrame([metr(y_te, P_te[k], thr[k], k) for k in P_te]).round(4)
 M.to_csv(os.path.join(RES, 'metrics_holdout.csv'), index=False)

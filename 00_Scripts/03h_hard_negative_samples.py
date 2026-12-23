@@ -13,9 +13,9 @@ tr = pd.read_csv(os.path.join(ROOT, '03_Samples', 'samples_train_10x.csv'), usec
 te = pd.read_csv(os.path.join(ROOT, '03_Samples', 'samples_test_10x.csv'), usecols=['x_3794', 'y_3794'])
 with rasterio.open(os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif')) as d:
     inv = d.read(1); nd = d.nodata; T = d.transform
-with rasterio.open(os.path.join(ROOT, '01_Input_Features_v2', 'hand.tif')) as d:
+with rasterio.open(os.path.join(ROOT, '01_Input_Features', 'hand.tif')) as d:
     hand = d.read(1)
-dist = np.load(os.path.join(ROOT, '09_Analysis', 'overflag_v2', '_dist_to_inventory_m.npy'))
+dist = np.load(os.path.join(ROOT, '09_Analysis', 'overflag', '_dist_to_inventory_m.npy'))
 hard = (inv == 0) & (dist <= 1000) & (hand <= 10) & (hand != -9999)
 print(f'hard zone: {hard.sum():,} cells ({hard.sum() * 156.25 / 1e6:.0f} km2)')
 tr_r, tr_c = rasterio.transform.rowcol(T, te.x_3794.values, te.y_3794.values)

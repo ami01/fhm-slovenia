@@ -1,0 +1,6 @@
+sites,condition,n_flood,n_comp,flood,comp,ratio,CI_lo,CI_hi
+all dates,screening threshold (0.57),5019,27334,0.423192,0.126729,3.339355,3.189402,3.493882
+all dates,prevalence threshold (0.885),5019,27334,0.089261,0.022646,3.941607,3.501667,4.435497
+all dates,between the two,5019,27334,0.333931,0.104083,3.20832,3.042266,3.381351
+August 2023,screening threshold (0.57),3076,27334,0.478218,0.126729,3.773563,3.5968,3.957426
+August 2023,prevalence threshold (0.885),3076,27334,0.108583,0.022646,4.794824,4.210682,5.425597

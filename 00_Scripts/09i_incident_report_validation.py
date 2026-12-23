@@ -27,7 +27,8 @@ Three design choices, each argued because the naive version is badly biased:
     valleys, so random background cells (which include empty Alpine terrain)
     inflate AUC.  The comparison class is therefore wind, snow and ice incident
     sites that never carried a flood report: same reporting process, a hazard
-    unrelated to flooding.  AUC against random cells is written too, labelled.
+    unrelated to flooding.  Each subset of flood sites is compared with the
+    comparison sites on the same land (all, or outside the inventory).  AUC against random cells is written too, labelled.
 
 The August 2023 flood (3-19 Aug) is scored separately.  The inventory's version
 dates (DATP_ZAC) are 2014-12-01 and 2017-12-01 except two extremely-rare polygons
@@ -43,10 +44,10 @@ Needs openpyxl to read the workbook.
 
 Outputs -> 09_Analysis/incident_reports/
     summary.csv                 per model x hazard x subset: sites, hit rates, AUCs
-    fr_by_decile.csv            report frequency ratio per national probability decile (ensemble)
+    fr_by_decile.csv            site frequency ratio per ensemble probability decile, land outside the inventory
     catchment_density.csv       report sites per 100 km2 vs flood-prone share, 227 catchments
     notes.txt                   data screening counts, inventory-date check, catchment correlation
-    Manuscript figure           Manuscript/figures/jem/JEM_Fig08b_incident_validation.png
+    fig_incident_validation.png working figure (the manuscript figure is drawn by 10h / 10ze)
 """
 import os, sys, time, warnings
 warnings.filterwarnings('ignore')
@@ -64,16 +65,16 @@ from _figstyle import FIG_W, RCPARAMS, MODELS, model as model_label
 
 SIZE = os.environ.get('MAP_SIZE', '10x')
 XLSX = os.environ.get('EVENTS_XLSX',
-                      os.path.join(ROOT, 'Events_natural-disasters_2005-2026_all-atts.xlsx'))
+                      os.path.join(ROOT, '00_External_Data', 'Events_natural-disasters_2005-2026_all-atts.xlsx'))
 CLS_DIR = os.environ.get('FLOOD_CLASS_DIR',
     '/home/arora/FSM_Slovenia/FSM_Pipeline_LULC_archive/Vectors/Flooded_Areas')
 PROB = os.path.join(ROOT, '06_Probability_Maps', SIZE, 'FSM_%s_probability.tif')
 REF = os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif')
-THR = os.path.join(ROOT, '08_Validation', SIZE, 'threshold_summary.csv')
-GPKG = os.path.join(ROOT, 'CN_zonal_stats_227catchments.gpkg')
+THR = os.path.join(ROOT, '08_Validation', 'threshold_summary.csv')
+GPKG = os.path.join(ROOT, '00_External_Data', 'CN_zonal_stats_227catchments.gpkg')
 OUT = os.path.join(ROOT, '09_Analysis', 'incident_reports')
-FIG = os.path.join(ROOT, 'Manuscript', 'figures', 'jem', 'JEM_Fig08b_incident_validation.png')
-os.makedirs(OUT, exist_ok=True); os.makedirs(os.path.dirname(FIG), exist_ok=True)
+FIG = os.path.join(OUT, 'fig_incident_validation.png')
+os.makedirs(OUT, exist_ok=True)
 
 RIVER = 'poplave ob vodotokih'
 HAZARDS = {RIVER: 'riverine',
@@ -152,6 +153,13 @@ with rasterio.open(REF) as ds:
 sites['inv'] = at(inv, r, c, ok, ind)
 sites = sites[sites.inv.notna()].reset_index(drop=True)
 note('sites inside Slovenia valid grid: %d' % len(sites))
+# Like-for-like comparison class (2026-12-23): 'all sites' are compared with all comparison sites, and sites outside
+# the inventory with comparison sites outside it.  Until then every subset was compared with all comparison sites.
+with rasterio.open(REF) as ds:
+    r, c, ok = rc(ds, cx, cy)
+cinv = at(inv, r, c, ok, ind)
+note('comparison sites on the valid grid: %d, of which inside the inventory %d, outside %d'
+     % (np.isfinite(cinv).sum(), (cinv == 1).sum(), (cinv == 0).sum()))
 
 # inventory-date check for the Aug 2023 subset
 try:
@@ -180,6 +188,7 @@ subsets = {
     'other dates, outside inventory': lambda s: (s.inv.values == 0) & ~s.aug23.values,
 }
 rows, ens_p, ens_bg, ens_ct = [], None, None, None
+bg_out = inv.ravel()[bg_idx] == 0                        # background cells outside the inventory
 for m in MODELS:
     with rasterio.open(PROB % m) as ds:
         P = ds.read(1); pnd = ds.nodata
@@ -189,12 +198,16 @@ for m in MODELS:
     riv = sites.Dogodek.values == RIVER
     p50 = np.full(len(sites), np.nan)
     p50[riv] = win_max(P, sr_[riv], sc_[riv], sok[riv], pnd, TOL)
-    pc = at(P, kr, kc, kok, pnd); pc = pc[np.isfinite(pc)]
-    pb = P.ravel()[bg_idx].astype(float); pb = pb[pb != pnd] if pnd is not None else pb
+    pc = at(P, kr, kc, kok, pnd); g = np.isfinite(pc) & np.isfinite(cinv)
+    pc, pco = pc[g], pc[g & (cinv == 0)]                   # all comparison sites; those outside the inventory
+    pb = P.ravel()[bg_idx].astype(float); g = pb != pnd if pnd is not None else np.ones(len(pb), bool)
+    pb, pbo = pb[g], pb[g & bg_out]
     del P
     t = thr[m]
-    rows.append(dict(model=m, hazard='control (wind/snow/ice)', subset='control sites',
+    rows.append(dict(model=m, hazard='control (wind/snow/ice)', subset='all sites',
                      n_sites=len(pc), flagged=np.mean(pc >= t), threshold=t))
+    rows.append(dict(model=m, hazard='control (wind/snow/ice)', subset='outside inventory',
+                     n_sites=len(pco), flagged=np.mean(pco >= t), threshold=t))
     rows.append(dict(model=m, hazard='random valid cells', subset='background',
                      n_sites=len(pb), flagged=np.mean(pb >= t), threshold=t))
     for hz, hname in HAZARDS.items():
@@ -203,22 +216,25 @@ for m in MODELS:
             if sel.sum() < 30:
                 continue
             p = p0[sel]
+            q, qb = (pc, pb) if sname == 'all sites' else (pco, pbo)
             rows.append(dict(
                 model=m, hazard=hname, subset=sname, n_sites=int(sel.sum()), threshold=t,
                 inside_inventory=float(np.mean(sites.inv.values[sel] == 1)),
                 flagged=float(np.mean(p >= t)),
                 flagged_50m=float(np.mean(p50[sel] >= t)) if hz == RIVER else np.nan,
-                auc_vs_control=roc_auc_score(np.r_[np.ones(len(p)), np.zeros(len(pc))], np.r_[p, pc]),
-                auc_vs_random=roc_auc_score(np.r_[np.ones(len(p)), np.zeros(len(pb))], np.r_[p, pb])))
+                n_comparison=len(q), ratio=float(np.mean(p >= t) / np.mean(q >= t)),
+                auc_vs_control=roc_auc_score(np.r_[np.ones(len(p)), np.zeros(len(q))], np.r_[p, q]),
+                auc_vs_random=roc_auc_score(np.r_[np.ones(len(p)), np.zeros(len(qb))], np.r_[p, qb])))
     if m == 'Ensemble_mean':
-        ens_p, ens_bg, ens_ct = p0, pb, pc
+        ens_p, ens_bg, ens_ct = p0, pbo, pco
     print('  %-14s done  (%.0f s)' % (m, time.time() - t0), flush=True)
 summ = pd.DataFrame(rows)
 summ.to_csv(os.path.join(OUT, 'summary.csv'), index=False)
 print(summ[summ.hazard == 'riverine'][['model', 'subset', 'n_sites', 'flagged', 'flagged_50m',
                                        'auc_vs_control', 'auc_vs_random']].round(3).to_string(index=False))
 
-# ── frequency ratio by national probability decile (ensemble) ─────────────────
+# ── frequency ratio by decile of the ensemble probability on land outside the inventory ──
+# (sites and area both exclude the inventory; before 2026-12-23 the deciles covered the whole country)
 edges = np.quantile(ens_bg, np.linspace(0, 1, 11)); edges[0], edges[-1] = -np.inf, np.inf
 area = np.histogram(ens_bg, edges)[0] / len(ens_bg)
 def fr(p):
@@ -231,7 +247,7 @@ fr_tab = pd.DataFrame({
     'riverine_aug2023_outside_inventory': fr(ens_p[riv_out & sites.aug23.values]),
     'pluvial_outside_inventory': fr(ens_p[(sites.Dogodek.values == 'poplave meteorne vode')
                                           & (sites.inv.values == 0)]),
-    'control_wind_snow_ice': fr(ens_ct)})
+    'control_outside_inventory': fr(ens_ct)})
 fr_tab.to_csv(os.path.join(OUT, 'fr_by_decile.csv'), index=False)
 print(fr_tab.round(3).to_string(index=False))
 
@@ -274,12 +290,12 @@ a.axhline(1, color=MUTED, lw=0.6, ls=(0, (3, 2)), zorder=1)
 a.text(0.8, 1.08, 'FR = 1', color=MUTED, fontsize=6, va='bottom')
 series = [('riverine_outside_inventory', 'River-flood sites outside inventory', BLUE, 'o'),
           ('riverine_aug2023_outside_inventory', 'of which August 2023', ORANGE, 's'),
-          ('control_wind_snow_ice', 'Wind/snow/ice sites (comparison)', GREY, '^')]
+          ('control_outside_inventory', 'Wind/snow/ice sites outside inventory', GREY, '^')]
 for col, lab_, colr, mk in series:
     a.plot(x, fr_tab[col], color=colr, lw=1.6, marker=mk, ms=4, mec='white', mew=0.6,
            label=lab_, zorder=3)
 a.set_yscale('log'); a.set_xticks(x); a.minorticks_off()
-a.set_xlabel('Ensemble probability decile (national)')
+a.set_xlabel('Ensemble probability decile, land outside inventory')
 a.set_ylabel('Frequency ratio (sites / area)')
 
 rv = summ[summ.hazard == 'riverine'].set_index(['subset', 'model'])

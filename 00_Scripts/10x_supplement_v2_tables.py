@@ -10,6 +10,7 @@ Writes Manuscript/$PACKAGE/supp_v2/*.tex (default JFRM_v3), each \\input by the 
   prevalence.tex   prevalence threshold chosen on the validation split (07w)
   units.tex        flood-prone share of all 26 warning units
   incidents.tex    incident AUC with CI, baselines, elevation bands, flood types
+  report_tests.tex thresholds, distance from the inventory, hydrological regimes (09j)
   transfer.tex     per-fold buffered CV and per-regime results, all learners (08f), AOA summary (09n)
   operating.tex    operating points of the threshold curve (09m)
   unitskill.tex    hold-out skill of the ensemble in each warning unit, national and local threshold
@@ -21,8 +22,8 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A = os.path.join(ROOT, '09_Analysis'); OUT = os.path.join(ROOT, 'Manuscript', os.environ.get('PACKAGE', 'JFRM_v3'), 'supp_v2'); os.makedirs(OUT, exist_ok=True)
-SIZES = {'1x': ('v2_1x', '50\\,000'), '2x': ('v2_2x', '100\\,000'), '3x': ('v2_3x', '150\\,000'), '4x': ('v2_4x', '200\\,000'),
-         '10x': ('v2', '500\\,000')}
+SIZES = {'1x': ('1x', '50\\,000'), '2x': ('2x', '100\\,000'), '3x': ('3x', '150\\,000'), '4x': ('4x', '200\\,000'),
+         '10x': ('10x', '500\\,000')}
 ORDER = ['RF', 'XGBoost', 'CatBoost', 'DNN', 'Ensemble_mean']
 NAME = {'RF': 'Random Forest', 'XGBoost': 'XGBoost', 'CatBoost': 'CatBoost', 'DNN': 'DNN', 'Ensemble_mean': 'Ensemble mean'}
 SHORT = {'Distance_to_River': 'Distance to river', 'Distance_to_Road': 'Distance to road', 'Hgk_grouped': 'Hydrogeology',
@@ -61,8 +62,10 @@ X = lambda sz: sz.replace('x', '$\\times$')
 # ---- hold-out ------------------------------------------------------------------------------------------------------
 out = []
 for size, (tag, n) in SIZES.items():
-    P = pd.read_parquet(os.path.join(ROOT, '05_Results_v2', tag, 'holdout_predictions.parquet'))
-    thr = json.load(open(os.path.join(ROOT, '04_Models_v2', tag, 'thresholds.json')))['thresholds']
+    P = pd.read_parquet(os.path.join(ROOT, '05_Results', tag, 'holdout_predictions.parquet'))
+    # thresholds as written by 05v2_train to 04_Models/<run>/thresholds.json and 05_Results/<run>/metrics_holdout.csv;
+    # read from the latter, since the 1x-4x model folders were deleted (2026-11-20)
+    thr = pd.read_csv(os.path.join(ROOT, '05_Results', tag, 'metrics_holdout.csv')).set_index('Model').threshold.to_dict()
     y = P.label.values.astype(int); rows = []
     for m in ORDER:
         p = P[m].values; q = (p >= thr[m]).astype(int)
@@ -78,7 +81,7 @@ open(os.path.join(OUT, 'holdout.tex'), 'w').write('\n'.join(out))
 # ---- spatial CV per fold and by size ----------------------------------------------------------------------------------
 out, trend = [], []
 for size, (tag, n) in SIZES.items():
-    f = os.path.join(A, 'spatial_cv_v2', f'{size}_{tag}' if size != '10x' else '10x_v2', 'per_fold_metrics.csv')
+    f = os.path.join(A, 'spatial_cv', tag, 'per_fold_metrics.csv')
     if not os.path.exists(f):
         continue
     F = pd.read_csv(f); F = F[F.threshold_rule == 'national']
@@ -93,7 +96,7 @@ for size, (tag, n) in SIZES.items():
         trend.append(dict(size=size, model=m, AUC=g.loc[m, ('AUC', 'mean')], AUCsd=g.loc[m, ('AUC', 'std')], CSI=g.loc[m, ('CSI', 'mean')],
                           CSIsd=g.loc[m, ('CSI', 'std')]))
 open(os.path.join(OUT, 'folds.tex'), 'w').write('\n'.join(out))
-T = pd.DataFrame(trend); T.to_csv(os.path.join(A, 'spatial_cv_v2', 'size_trend.csv'), index=False)
+T = pd.DataFrame(trend); T.to_csv(os.path.join(A, 'spatial_cv', 'size_trend.csv'), index=False)
 sizes = list(dict.fromkeys(T['size']))
 rows = [[NAME[m]] + [f"{T[(T['size'] == s) & (T.model == m)].AUC.iloc[0]:.4f} / {T[(T['size'] == s) & (T.model == m)].CSI.iloc[0]:.3f}" for s in sizes]
         for m in ORDER]
@@ -102,7 +105,7 @@ open(os.path.join(OUT, 'sizetrend.tex'), 'w').write(table(
     'tab:s-sizetrend-v2', ['Model'] + [s.replace('x', '$\\times$') for s in sizes], rows))
 
 # ---- SHAP -------------------------------------------------------------------------------------------------------------
-S = pd.read_csv(os.path.join(A, 'shap_v2', 'shap_importance_all_sizes.csv'))
+S = pd.read_csv(os.path.join(A, 'shap', 'shap_importance_all_sizes.csv'))
 S['r'] = S.groupby(['SampleSize', 'Model']).MeanAbsSHAP.rank(ascending=False).astype(int)
 s10 = S[S.SampleSize == '10x'].pivot(index='Feature', columns='Model', values='MeanAbsSHAP')
 order = S.groupby('Feature').r.mean().sort_values().index
@@ -127,7 +130,7 @@ with rasterio.open(os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif'
     inv = d.read(1, out_shape=(h, w), resampling=rasterio.enums.Resampling.nearest); ok0 = inv != d.nodata
 rows = []
 for f, cat in (('hand', False), ('flow_accumulation', False), ('Hgk_grouped', True)):
-    with rasterio.open(os.path.join(ROOT, '01_Input_Features_v2', f + '.tif')) as d:
+    with rasterio.open(os.path.join(ROOT, '01_Input_Features', f + '.tif')) as d:
         a = d.read(1, out_shape=(h, w), resampling=rasterio.enums.Resampling.nearest).astype('float64')
         if d.nodata is not None: a[a == d.nodata] = np.nan
     ok = ok0 & np.isfinite(a); v = a[ok]; fl = inv[ok] == 1
@@ -147,7 +150,7 @@ open(os.path.join(OUT, 'fr_changed.tex'), 'w').write(table(
     'tab:s-fr-changed', ['Factor', 'Bin', 'Total cells', 'Flood cells', '$FR$'], rows, align='llrrr'))
 
 # ---- prevalence threshold -----------------------------------------------------------------------------------------------
-P = pd.read_csv(os.path.join(A, 'threshold_prevalence', 'v2.csv'))
+P = pd.read_csv(os.path.join(A, 'threshold_prevalence', '10x.csv'))
 rows = [[NAME[r.model], f'{r.threshold:.3f}', f3(r.POD), f3(r.FAR), f'{r.FBI:.2f}', f3(r.CSI), f3(r.ETS), f'{r.flagged_km2:,.0f}'.replace(',', '\\,')]
         for _, r in P.set_index('model').loc[ORDER].reset_index().iterrows()]
 open(os.path.join(OUT, 'prevalence.tex'), 'w').write(table(
@@ -157,7 +160,7 @@ open(os.path.join(OUT, 'prevalence.tex'), 'w').write(table(
     ['Model', 'Thr.', '$POD$', '$FAR$', '$FBI$', '$CSI$', '$ETS$', 'Area (km$^2$)'], rows))
 
 # ---- warning units ------------------------------------------------------------------------------------------------------
-U = pd.read_csv(os.path.join(A, 'unit_share_v2', 'warning_units_flood_prone.csv'))
+U = pd.read_csv(os.path.join(A, 'unit_share', 'warning_units_flood_prone.csv'))
 rows = [[r.unit.replace('Č', '\\v{C}').replace('č', '\\v{c}').replace('Š', '\\v{S}').replace('š', '\\v{s}').replace('Ž', '\\v{Z}').replace('ž', '\\v{z}'),
          f'{r.valid_km2:,.0f}'.replace(',', '\\,'), f'{r.flood_prone_km2:,.1f}', f'{r.share_pct:.1f}', f'{r.inventory_pct:.1f}'] for _, r in U.iterrows()]
 open(os.path.join(OUT, 'units.tex'), 'w').write(table(
@@ -165,11 +168,11 @@ open(os.path.join(OUT, 'units.tex'), 'w').write(table(
     'tab:s-units', ['Warning unit', 'Area (km$^2$)', 'Flood-prone (km$^2$)', 'Flood-prone (\\%)', 'Inventory (\\%)'], rows))
 
 # ---- incidents ----------------------------------------------------------------------------------------------------------
-I = os.path.join(A, 'incident_reports_v2_v2')
+I = os.path.join(A, 'incident_baselines')
 C = pd.read_csv(os.path.join(I, 'auc_ci.csv')).set_index('model').loc[ORDER]
-rows = [[NAME[m], f'{r.AUC:.3f} ({r.CI_lo:.3f}--{r.CI_hi:.3f})', f'{r.AUC_aug2023:.3f} ({r.CI_lo_aug:.3f}--{r.CI_hi_aug:.3f})'] for m, r in C.iterrows()]
-t1 = table('$AUC$ separating river-flood sites outside the inventory from wind, snow and ice sites, with bootstrap 95\\,\\% intervals.',
-           'tab:s-inc-auc', ['Model', 'All dates ($n = 5\\,019$)', 'August 2023 ($n = 3\\,076$)'], rows)
+rows = [[NAME[m], f'{r.AUC:.3f} ({r.CI_lo:.3f}--{r.CI_hi:.3f})', f'{r.AUC_aug2023:.3f} ({r.CI_lo_aug:.3f}--{r.CI_hi_aug:.3f})', f3(r.AUC_other_dates)] for m, r in C.iterrows()]
+t1 = table('$AUC$ separating river-flood sites from wind, snow and ice sites ($n = 27\\,334$), both outside the inventory, with bootstrap 95\\,\\% intervals.',
+           'tab:s-inc-auc', ['Model', 'All dates ($n = 5\\,019$)', 'August 2023 ($n = 3\\,076$)', 'Other dates ($n = 1\\,943$)'], rows)
 Bz = pd.read_csv(os.path.join(I, 'baselines.csv'))
 rows = [[r.predictor.replace('−', '$-$'), f3(r.AUC)] for _, r in Bz.iterrows()]
 t2 = table('What the map adds to terrain: $AUC$ of single terrain variables (sign reversed where lower means more flood-prone) and of '
@@ -181,25 +184,47 @@ for _, r in E[~E.band.astype(str).str.fullmatch(r'\d+')].iterrows():
     rows.append([r.band.replace('Močan veter', 'wind').replace('Visok sneg', 'snow').replace('Žled', 'ice'), '', '' if pd.isna(r.n_comp) else f'{int(r.n_comp)}', f3(r.AUC_ensemble), ''])
 t3 = table('Incident $AUC$ (ensemble and flow-path HAND alone) by elevation quintile of the sites, for the elevation-matched comparison, '
            'and against each comparison hazard separately.', 'tab:s-inc-elev', ['Elevation (m) / variant', 'Flood', 'Comparison', 'Ensemble', 'HAND'], rows)
-Sm = pd.read_csv(os.path.join(ROOT, '_v2_view', '09_Analysis', 'incident_reports', 'summary.csv'))
+Sm = pd.read_csv(os.path.join(ROOT, '09_Analysis', 'incident_reports', 'summary.csv'))
 e = Sm[(Sm.model == 'Ensemble_mean') & Sm.auc_vs_control.notna()]
-rows = [[r.hazard.replace('riverine', 'river').replace('pluvial', 'surface water'), r.subset, f'{int(r.n_sites):,}'.replace(',', '\\,'), f3(r.flagged), f3(r.auc_vs_control)] for _, r in e.iterrows()]
-t4 = table('Ensemble map against each type of flood report: share of sites flagged at the screening threshold and $AUC$ against wind, snow and ice sites.',
-           'tab:s-inc-types', ['Flood type', 'Subset', 'Sites', 'Flagged', '$AUC$'], rows, align='llrrr')
+ncmp = Sm[(Sm.model == 'Ensemble_mean') & Sm.hazard.str.startswith('control')].set_index('subset')
+rows = [[r.hazard.replace('riverine', 'river').replace('pluvial', 'surface water'), r.subset, f'{int(r.n_sites):,}'.replace(',', '\\,'), f3(r.flagged), f'{r.ratio:.1f}', f3(r.auc_vs_control)] for _, r in e.iterrows()]
+t4 = table('Ensemble map against each type of flood report: share of sites flagged at the screening threshold, ratio of that share to the share of '
+           'wind, snow and ice sites flagged, and $AUC$ against those sites. Each subset is compared with the comparison sites on the same land: '
+           f"all of them ({int(ncmp.n_sites['all sites']):,}, {f3(ncmp.flagged['all sites'])} flagged) or those outside the inventory "
+           f"({int(ncmp.n_sites['outside inventory']):,}, {f3(ncmp.flagged['outside inventory'])} flagged).".replace(',', '\\,').replace('\\, ', ', '),
+           'tab:s-inc-types', ['Flood type', 'Subset', 'Sites', 'Flagged', 'Ratio', '$AUC$'], rows, align='llrrrr')
 open(os.path.join(OUT, 'incidents.tex'), 'w').write('\n'.join([t1, t2, t3, t4]))
+th = lambda v: f'{int(v):,}'.replace(',', '\\,')
+rci = lambda r: f'{r.ratio:.2f} ({r.CI_lo:.2f}--{r.CI_hi:.2f})'
+H = pd.read_csv(os.path.join(I, 'thresholds.csv'))
+rows = [[r.sites, r.condition, f'{100 * r.flood:.1f}', f'{100 * r.comp:.1f}', rci(r)] for _, r in H.iterrows()]
+u1 = table('Ensemble map at the two thresholds: share of river-flood and of comparison sites outside the inventory that it flags, their ratio with '
+           'bootstrap 95\\,\\% interval, and the same for the terrain that only the screening threshold flags (between the two).', 'tab:s-inc-thr',
+           ['Flood sites', 'Terrain', 'Flood (\\%)', 'Comparison (\\%)', 'Ratio'], rows, align='llrrr')
+V = pd.read_csv(os.path.join(I, 'distance.csv'))
+rows = [['all' if r.beyond_m == 0 else f'$>$ {int(r.beyond_m)}', th(r.n_flood), th(r.n_comp), f'{100 * r.flood:.1f}', f'{100 * r.comp:.1f}', rci(r), f3(r.AUC), f3(r.AUC_HAND)] for _, r in V.iterrows()]
+u2 = table('The same test for sites farther from the inventory (distance to the nearest inventory cell), ensemble map at the screening threshold.',
+           'tab:s-inc-dist', ['Distance (m)', 'Flood sites', 'Comparison', 'Flood (\\%)', 'Comp. (\\%)', 'Ratio', '$AUC$', '$AUC$ HAND'], rows).replace('\\setlength{\\tabcolsep}{4pt}', '\\setlength{\\tabcolsep}{3pt}')
+G = pd.read_csv(os.path.join(I, 'regimes.csv'))
+nm = {'sub-Pannonian': 'Sub-Pannonian', 'sub-Mediterranean': 'Sub-Mediterranean', 'central basins': 'Central basins'}
+rows = [[nm.get(r.regime, r.regime), th(r.n_flood), th(r.n_comp), rci(r), f3(r.AUC), f3(r.AUC_HAND), f'{r.gain:.3f} ({r.gain_lo:.3f}--{r.gain_hi:.3f})'.replace('(-', '($-$').replace('--', '--')] for _, r in G.iterrows()]
+u3 = table('The same test within each hydrological regime, and the gain of the ensemble over HAND alone (paired bootstrap, 95\\,\\% interval). '
+           'Twelve flood and 127 comparison sites lie outside the warning units.', 'tab:s-inc-regime',
+           ['Regime', 'Flood sites', 'Comparison', 'Ratio', '$AUC$', '$AUC$ HAND', 'Gain'], rows).replace('\\setlength{\\tabcolsep}{4pt}', '\\setlength{\\tabcolsep}{3pt}')
+open(os.path.join(OUT, 'report_tests.tex'), 'w').write('\n'.join([u1, u2, u3]))
 
 # ---- transferability ---------------------------------------------------------------------------------------------------
 out = []
 for mode, cap, unit in (('buffer5000', 'Per-fold results of 50\\,km spatial block cross-validation with every training observation '
                                        'within 5\\,km of the nearest test observation removed', 'Fold'),
                         ('regime', 'Per-regime results of leave-one-regime-out cross-validation', 'Regime')):
-    F = pd.read_csv(os.path.join(A, 'transfer_v2', mode, 'per_fold_metrics.csv')); F = F[F.rule == 'national']
+    F = pd.read_csv(os.path.join(A, 'transfer', mode, 'per_fold_metrics.csv')); F = F[F.rule == 'national']
     rows = [[str(r.fold), NAME[r.model], f'{r.n_train:,}'.replace(',', '\\,'), f'{r.n_test:,}'.replace(',', '\\,'), f3(r.flood_share), f3(r.AUC), f3(r.CSI), f3(r.POD), f3(r.Specificity)]
             for _, r in F.sort_values(['fold', 'model'], key=lambda c: c.map({m: i for i, m in enumerate(ORDER)}) if c.name == 'model' else c).iterrows()]
     out.append(table(f'{cap}, at each model\'s national threshold.', f'tab:s-{mode}',
                      [unit, 'Model', '$N_\\mathrm{train}$', '$N_\\mathrm{test}$', 'Flood share', '$AUC$', '$CSI$', '$POD$', 'Spec.'], rows, align='llrrrrrrr'))
-J = json.load(open(os.path.join(A, 'aoa_v2', 'summary.json')))
-K = pd.read_csv(os.path.join(A, 'aoa_v2', 'skill_by_di.csv'))
+J = json.load(open(os.path.join(A, 'aoa', 'summary.json')))
+K = pd.read_csv(os.path.join(A, 'aoa', 'skill_by_di.csv'))
 CV = {'block CV (08e)': '50\\,km blocks', 'leave-one-regime-out': 'Leave one regime out', 'block CV, 5 km buffer': '50\\,km blocks, 5\\,km buffer'}
 DI = lambda b: b.replace('-', '--').replace('%', '\\,\\%').replace('AOA', 'area')
 rows = [[CV[r.cv], DI(r.DI_bin), f'{int(r.n):,}'.replace(',', '\\,'), f3(r.flood_share), f3(r.AUC)] for _, r in K.iterrows()]
@@ -207,7 +232,7 @@ out.append(table(f'Ensemble skill by dissimilarity index (share of the area-of-a
                  f'{100 * J["inside"]:.1f}\\,\\% of Slovenia lies inside the area of applicability; '
                  f'{J["outside_km2"]:.0f}\\,km$^2$ lies outside. Buffered-design rows reuse the unbuffered index.',
                  'tab:s-aoa', ['Design', 'Dissimilarity', 'Samples', 'Flood share', '$AUC$'], rows, align='llrrr'))
-Fp = pd.read_csv(os.path.join(A, 'transfer_v2', 'regime', 'failure_profile.csv'))
+Fp = pd.read_csv(os.path.join(A, 'transfer', 'regime', 'failure_profile.csv'))
 pc = lambda v: f'{100 * v:.0f}'
 rows = [[r.regime, r.group, f'{int(r.n):,}'.replace(',', '\\,'), f'{r.hand_median:.1f}', f'{r.elevation_median:.0f}', pc(r.alluvial_or_gley_share),
          pc(r.brown_or_rendzina_share), pc(r.quaternary_or_peat_share)] for _, r in Fp.iterrows()]
@@ -220,7 +245,7 @@ out.append(table('Predictor profile of the two regime failures (leave-one-regime
 open(os.path.join(OUT, 'transfer.tex'), 'w').write('\n'.join(out))
 
 # ---- per-unit skill (09_Analysis/arso_units, v2) -------------------------------------------------------------------------
-Us = pd.read_csv(os.path.join(ROOT, '_v2_view', '09_Analysis', 'arso_units', 'arso_unit_skill.csv'))
+Us = pd.read_csv(os.path.join(ROOT, '09_Analysis', 'arso_units', 'arso_unit_skill.csv'))
 Us = Us[(Us.model == 'Ensemble_mean') & Us.reported].sort_values('AUC')
 tx = lambda u: u.replace('Č', '\\v{C}').replace('č', '\\v{c}').replace('Š', '\\v{S}').replace('š', '\\v{s}').replace('Ž', '\\v{Z}').replace('ž', '\\v{z}')
 rows = [[tx(r.unit), f'{int(r.n):,}'.replace(',', '\\,'), f'{r.positives / r.n:.2f}', f3(r.AUC), f3(r.CSI_nat), f'{r.thr_loc:.2f}', f3(r.CSI_loc),
@@ -232,7 +257,7 @@ open(os.path.join(OUT, 'unitskill.tex'), 'w').write(table(
     ['Warning unit', 'Samples', 'Flood share', '$AUC$', '$CSI$ (0.57)', 'Local thr.', '$CSI$ (local)', 'Gain'], rows))
 
 # ---- frequency ratios of continuous factors left unchanged by the audit (09b, 1/10 scale) --------------------------------
-FRc = pd.read_csv(os.path.join(A, 'frequency_ratio.csv')).drop_duplicates(['Feature', 'Bin'])
+FRc = pd.read_csv(os.path.join(ROOT, '05_Results', 'exploratory_studies', 'frequency_ratio_first_predictor_set.csv')).drop_duplicates(['Feature', 'Bin'])
 CONT = [('tri', 'TRI'), ('elevation', 'Elevation (m)'), ('Distance_to_River', 'Distance to river (m)'), ('River_Density', 'River density (km\\,km$^{-2}$)'),
         ('Distance_to_Road', 'Distance to road (m)')]
 rows = []
@@ -251,9 +276,9 @@ open(os.path.join(OUT, 'fr_continuous.tex'), 'w').write(table(
 O = pd.read_csv(os.path.join(A, 'operating_curve', 'curve.csv'))
 O = O[O.threshold.round(3).isin([0.3, 0.5, 0.57, 0.6, 0.7, 0.8, 0.885, 0.9])]
 rows = [[r.set.split(' (')[0], f'{r.threshold:.3f}', f3(r.CSI), f3(r.POD), f3(r.FAR), f'{r.FBI:.2f}', f'{r.area_km2:,.0f}'.replace(',', '\\,'),
-         f3(r.reports_flagged), f3(r.comparison_flagged)] for _, r in O.iterrows()]
+         f3(r.reports_flagged), f3(r.comparison_flagged), f3(r.reports_flagged50), f3(r.comparison_flagged50)] for _, r in O.iterrows()]
 open(os.path.join(OUT, 'operating.tex'), 'w').write(table(
     'Operating points of the ensemble map: agreement with the inventory at the true base rate against the share of independent '
-    'river-flood reports outside the inventory, and of wind, snow and ice sites, that the map flags.', 'tab:s-operating',
-    ['Sampling', 'Thr.', '$CSI$', '$POD$', '$FAR$', '$FBI$', 'Area (km$^2$)', 'Reports', 'Comparison'], rows, align='lrrrrrrrr'))
+    'river-flood reports, and of wind, snow and ice sites, both outside the inventory, that the map flags (exact cell, and within 50\\,m).', 'tab:s-operating',
+    ['Sampling', 'Thr.', '$CSI$', '$POD$', '$FAR$', '$FBI$', 'Area (km$^2$)', 'Reports', 'Comp.', '\\thead{Reports\\\\50\\,m}', '\\thead{Comp.\\\\50\\,m}'], rows, align='lrrrrrrrrrr').replace('\\setlength{\\tabcolsep}{4pt}', '\\setlength{\\tabcolsep}{3pt}'))
 print('->', OUT, sorted(os.listdir(OUT)))

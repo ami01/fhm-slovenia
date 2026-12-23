@@ -3,11 +3,11 @@
 audit tables moved out of the PDF supplement.
     python 00_Scripts/10xb_supplement_v3_tables.py
 Writes Manuscript/$PACKAGE/supp_v2/{foldcomp,resolution,lulc_v2,shift,fr_categorical}.tex (default JFRM_v3) from
-    08g  09_Analysis/spatial_cv_v2/fold_composition/          fold composition, buffer, polygons spanning folds
-    09o  09_Analysis/resolution_v2/                           aggregation to 25/50/100 m
-    05v2 05_Results_v2/v2_1x_abl_base, v2_1x_noLULC           land-use ablation with the corrected predictors
-    08e  09_Analysis/spatial_cv_v2/10x_v2[_shift25000]/        block grid shifted by 25 km
-    09b  09_Analysis/frequency_ratio.csv                      categorical rows only (complete table deposited as CSV)
+    08g  09_Analysis/spatial_cv/fold_composition/          fold composition, buffer, polygons spanning folds
+    09o  09_Analysis/resolution/                           aggregation to 25/50/100 m
+    05v2 05_Results/1x_ablation_base, 1x_ablation_noLULC           land-use ablation with the corrected predictors
+    08e  09_Analysis/spatial_cv/10x[_shift25000]/        block grid shifted by 25 km
+    09b  05_Results/exploratory_studies/frequency_ratio_first_predictor_set.csv                      categorical rows only (complete table deposited as CSV)
 and deposits complete tables as CSV in Manuscript/$PACKAGE/supp_tables/. Tables whose inputs are missing are skipped.
 """
 import os, shutil
@@ -37,7 +37,7 @@ def write(name, text):
 
 
 # ---- fold composition (08g) ------------------------------------------------------------------------------------
-fc = os.path.join(A, 'spatial_cv_v2', 'fold_composition')
+fc = os.path.join(A, 'spatial_cv', 'fold_composition')
 C = pd.read_csv(os.path.join(fc, 'fold_composition.csv'))
 rows = [[str(int(r.fold)), str(int(r.blocks)), n(r.n_test), n(r.test_flood), n(r.test_nonflood), f'{r.test_flood_pct:.1f}', n(r.n_train),
          n(r.n_train_buffered), f'{r.buffer_removed_pct:.1f}', f'{r.nn_dist_median_m / 1000:.1f}', f'{r.nn_dist_buffered_median_m / 1000:.1f}']
@@ -67,14 +67,14 @@ shutil.copy(os.path.join(fc, 'fold_composition.csv'), os.path.join(CSV, 'fold_co
 shutil.copy(os.path.join(fc, 'polygon_crossing.csv'), os.path.join(CSV, 'polygon_crossing.csv'))
 
 # ---- grid-origin shift (08e) -----------------------------------------------------------------------------------
-sh = os.path.join(A, 'spatial_cv_v2', '10x_v2_shift25000', 'mean_metrics.csv')
+sh = os.path.join(A, 'spatial_cv', '10x_shift25000', 'mean_metrics.csv')
 if os.path.exists(sh):
-    B = pd.read_csv(os.path.join(A, 'spatial_cv_v2', '10x_v2', 'mean_metrics.csv'))
+    B = pd.read_csv(os.path.join(A, 'spatial_cv', '10x', 'mean_metrics.csv'))
     S = pd.read_csv(sh)
     # round from the per-fold results, not from the 4-decimal means, so the table matches the main text
     pf = lambda d: (lambda F: F[F.threshold_rule == 'national'].groupby('Model')[['AUC', 'CSI']].agg(['mean', 'std']))(
-        pd.read_csv(os.path.join(A, 'spatial_cv_v2', d, 'per_fold_metrics.csv')))
-    PB, PS = pf('10x_v2'), pf('10x_v2_shift25000')
+        pd.read_csv(os.path.join(A, 'spatial_cv', d, 'per_fold_metrics.csv')))
+    PB, PS = pf('10x'), pf('10x_shift25000')
     rows = []
     for m in ORDER:
         b = pd.Series({'AUC_mean': PB.loc[m, ('AUC', 'mean')], 'AUC_std': PB.loc[m, ('AUC', 'std')], 'CSI_mean': PB.loc[m, ('CSI', 'mean')],
@@ -90,7 +90,7 @@ if os.path.exists(sh):
     pd.concat([B.assign(grid='published'), S.assign(grid='shifted 25 km')]).to_csv(os.path.join(CSV, 'spatial_cv_grid_shift.csv'), index=False)
 
 # ---- land-use ablation with the corrected predictors (05v2) -----------------------------------------------------
-a, b = (os.path.join(ROOT, '05_Results_v2', t, 'metrics_holdout.csv') for t in ('v2_1x_abl_base', 'v2_1x_noLULC'))
+a, b = (os.path.join(ROOT, '05_Results', t, 'metrics_holdout.csv') for t in ('1x_ablation_base', '1x_ablation_noLULC'))
 if os.path.exists(a) and os.path.exists(b):
     X, Y = pd.read_csv(a).set_index('Model'), pd.read_csv(b).set_index('Model')
     rows = []
@@ -108,8 +108,8 @@ if os.path.exists(a) and os.path.exists(b):
     pd.concat([Y.assign(features='19, without land use'), X.assign(features='20')]).to_csv(os.path.join(CSV, 'lulc_ablation_v2_1x.csv'))
 
 # ---- resolution sensitivity (09o) -------------------------------------------------------------------------------
-R = pd.read_csv(os.path.join(A, 'resolution_v2', 'metrics.csv'))
-cor = pd.read_csv(os.path.join(A, 'resolution_v2', 'corridors.csv'))
+R = pd.read_csv(os.path.join(A, 'resolution', 'metrics.csv'))
+cor = pd.read_csv(os.path.join(A, 'resolution', 'corridors.csv'))
 nar = cor[cor.zone == 'narrow corridors'].set_index(['res_m', 'model', 'threshold_rule']).POD
 rows = []
 for agg in ('mean', 'max'):
@@ -124,21 +124,21 @@ for agg in ('mean', 'max'):
                              f4(r.AUC_frac), f3(r.AP_frac), f3(r.CSI_frac), f3(r.POD_frac), f3(r.FAR_frac), f'{r.FBI_frac:.2f}',
                              f3(r.CSI_any), f3(r.CSI_half), n(r.flagged_km2), f'{r.area_change_pct:+.1f}', f3(r.Jaccard),
                              '' if pd.isna(pod_n) else f'{pod_n:.2f}', f3(r.reports_flagged), f3(r.report_AUC)])
-D = pd.read_csv(os.path.join(A, 'resolution_v2', 'disagreement.csv'))
+D = pd.read_csv(os.path.join(A, 'resolution', 'disagreement.csv'))
 t1 = table('Sensitivity to output resolution: every model, mean and maximum aggregation of the delivered 12.5\\,m probabilities, '
            'screening threshold (and the ensemble prevalence threshold, 0.885). $AUC$, $AP$, $CSI$, $POD$, $FAR$, $FBI$: against the '
            'inventory with each coarse cell carrying its flooded and non-flooded 12.5\\,m area (fractional reference). $CSI_{any}$, '
            '$CSI_{50}$: against a coarse binary reference, flooded if any or at least 50\\,\\% of the cell is flooded. Area: flagged area '
            'and change from 12.5\\,m. Jaccard: agreement with the 12.5\\,m binary map on the 12.5\\,m support. Narrow: $POD$ for mapped '
            'flood extents no more than 50\\,m wide. Reports: river-flood sites outside the inventory flagged, and their $AUC$ against '
-           'wind, snow and ice sites.', 'tab:s-resolution',
+           'wind, snow and ice sites outside it.', 'tab:s-resolution',
            ['Agg.', 'Model', 'm', '$AUC$', '$AP$', '$CSI$', '$POD$', '$FAR$', '$FBI$', '$CSI_{any}$', '$CSI_{50}$', 'Area', '$\\Delta$\\%',
             'Jacc.', 'Narrow', 'Rep.', 'Rep. $AUC$'], rows, align='llr' + 'r' * 14, size='\\tiny', sep='1.5pt')
 rows = [[f'{r.res_m:g}', r['agg'], f'{r.none_pct:.1f}', f'{r.disputed_pct:.2f}', f'{r.all4_pct:.2f}'] for _, r in D.iterrows()]
 t2 = table('Four-learner agreement after aggregation (screening thresholds): share of the national area flagged by none, by one to three '
            '(disputed) and by all four learners.', 'tab:s-resolution-agree', ['Cell (m)', 'Aggregation', 'None (\\%)', 'Disputed (\\%)',
                                                                               'All four (\\%)'], rows, align='rlrrr')
-L = pd.read_csv(os.path.join(A, 'resolution_v2', 'change_location.csv'))
+L = pd.read_csv(os.path.join(A, 'resolution', 'change_location.csv'))
 L = L[L.threshold_rule == 'screening']
 rows = [[f'{r.res_m:g}', NAME[r.model], n(r.changed_cells), f'{r.in_margin_pct:.1f}', f'{r.in_narrow_corridor_pct:.1f}',
          f'{r.in_karst_units_pct:.1f}'] for _, r in L.iterrows()]
@@ -149,12 +149,12 @@ t3 = table(f'Where the 12.5\\,m cells that change class after mean aggregation l
            align='rlrrrr')
 write('resolution.tex', '\n'.join([t1, t2, t3]))
 for f in ('metrics.csv', 'change_location.csv', 'corridors.csv', 'disagreement.csv'):
-    shutil.copy(os.path.join(A, 'resolution_v2', f), os.path.join(CSV, f'resolution_{f}'))
+    shutil.copy(os.path.join(A, 'resolution', f), os.path.join(CSV, f'resolution_{f}'))
 
 # ---- frequency ratios: categorical factors in the PDF, complete table as CSV ------------------------------------
-F = pd.read_csv(os.path.join(A, 'frequency_ratio.csv'))
+F = pd.read_csv(os.path.join(ROOT, '05_Results', 'exploratory_studies', 'frequency_ratio_first_predictor_set.csv'))
 F.to_csv(os.path.join(CSV, 'frequency_ratio_full_first_predictor_set.csv'), index=False)
-shutil.copy(os.path.join(A, 'fr_hand_v2.csv'), os.path.join(CSV, 'frequency_ratio_corrected_layers.csv'))
+shutil.copy(os.path.join(A, 'input_audit', 'fr_hand_first_vs_corrected.csv'), os.path.join(CSV, 'frequency_ratio_corrected_layers.csv'))
 cat = {'LULC': 'Land use', 'Pedoloska_grouped': 'Soil type', 'lito_poly_250_d96_grouped': 'Lithology'}
 # class names (10_Documentation/Raster_Code_Descriptions.docx; RABA_LULC_Conversion.docx)
 CLS = {'LULC': {1: 'Arable', 2: 'Permanent crops', 3: 'Grassland', 4: 'Woody vegetation', 5: 'Built-up', 6: 'Water and wetland',
@@ -179,13 +179,13 @@ write('fr_categorical.tex', table(
 
 # ---- per-intensity tables moved out of the PDF ------------------------------------------------------------------
 H = []
-for t in ('v2_1x', 'v2_2x', 'v2_3x', 'v2_4x', 'v2'):
-    H.append(pd.read_csv(os.path.join(ROOT, '05_Results_v2', t, 'metrics_holdout.csv')).assign(config=t.replace('v2_', '').replace('v2', '10x')))
+for t in ('1x', '2x', '3x', '4x', '10x'):
+    H.append(pd.read_csv(os.path.join(ROOT, '05_Results', t, 'metrics_holdout.csv')).assign(config=t))
 pd.concat(H).to_csv(os.path.join(CSV, 'holdout_all_configurations.csv'), index=False)
 Fo = []
-for t, d in (('1x', '1x_v2_1x'), ('2x', '2x_v2_2x'), ('3x', '3x_v2_3x'), ('4x', '4x_v2_4x'), ('10x', '10x_v2')):
-    Fo.append(pd.read_csv(os.path.join(A, 'spatial_cv_v2', d, 'per_fold_metrics.csv')).assign(config=t))
+for t, d in (('1x', '1x'), ('2x', '2x'), ('3x', '3x'), ('4x', '4x'), ('10x', '10x')):
+    Fo.append(pd.read_csv(os.path.join(A, 'spatial_cv', d, 'per_fold_metrics.csv')).assign(config=t))
 pd.concat(Fo).to_csv(os.path.join(CSV, 'spatial_cv_per_fold_all_configurations.csv'), index=False)
 for mode in ('buffer5000', 'regime'):
-    shutil.copy(os.path.join(A, 'transfer_v2', mode, 'per_fold_metrics.csv'), os.path.join(CSV, f'transfer_{mode}_per_fold.csv'))
+    shutil.copy(os.path.join(A, 'transfer', mode, 'per_fold_metrics.csv'), os.path.join(CSV, f'transfer_{mode}_per_fold.csv'))
 print('->', OUT, '|', CSV, sorted(os.listdir(CSV)))

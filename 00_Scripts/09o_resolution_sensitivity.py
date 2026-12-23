@@ -11,14 +11,14 @@ Reference inventory on the coarse grid:
     fractional — every coarse cell carries its flooded and non-flooded 12.5 m area (area-weighted scores; primary);
     any        — flooded if any 12.5 m cell is flooded;
     half       — flooded if >= 50 % of its valid area is flooded.
-Scores (each model, screening threshold of 04_Models_v2/v2/thresholds.json; ensemble also at the prevalence threshold):
+Scores (each model, screening threshold of 04_Models/10x/thresholds.json; ensemble also at the prevalence threshold):
     AUC and average precision (fractional, any, half); POD, FAR, CSI, FBI (fractional = area-based, any, half);
     flagged area and change from 12.5 m; Jaccard index and share of cells changing class against the 12.5 m binary map
     (on the 12.5 m support); where the changes lie (inventory margin, narrow corridors, Dinaric karst units);
     detection of narrow (<= 50 m wide) and wide inventory corridors; river-flood reports outside the inventory flagged
-    and their AUC against wind/snow/ice sites (sites as in 09i/09m); four-learner disagreement.
+    and their AUC against wind/snow/ice sites outside it (sites as in 09i/09m); four-learner disagreement.
     PYTHONPATH=<dir with openpyxl> python 00_Scripts/09o_resolution_sensitivity.py      (FIG_ONLY=1: figure only)
-Outputs → 09_Analysis/resolution_v2/{metrics.csv, change_location.csv, corridors.csv, disagreement.csv, fig_resolution.{png,pdf}}
+Outputs → 09_Analysis/resolution/{metrics.csv, change_location.csv, corridors.csv, disagreement.csv, fig_resolution.{png,pdf}}
 """
 import json, os, time
 import numpy as np, pandas as pd, rasterio, geopandas as gpd
@@ -28,9 +28,9 @@ from scipy.ndimage import distance_transform_edt, maximum_filter
 from sklearn.metrics import roc_auc_score
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '09_Analysis', 'resolution_v2'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(ROOT, '09_Analysis', 'resolution'); os.makedirs(OUT, exist_ok=True)
 MODELS = ['RF', 'XGBoost', 'CatBoost', 'DNN', 'Ensemble_mean']
-THR = json.load(open(os.path.join(ROOT, '04_Models_v2', 'v2', 'thresholds.json')))['thresholds']
+THR = json.load(open(os.path.join(ROOT, '04_Models', '10x', 'thresholds.json')))['thresholds']
 T_PREV = 0.885                                      # ensemble prevalence threshold (07w)
 FACTORS = (1, 2, 4, 8)                              # 12.5, 25, 50, 100 m
 KARST = ['Kras', 'Reka', 'Kraška Ljubljanica', 'Krka', 'Kolpa']
@@ -45,7 +45,7 @@ else:
     P = {}
     ok = inv_ok.copy()
     for m in MODELS:
-        with rasterio.open(os.path.join(ROOT, '06_Probability_Maps_v2', 'v2', f'FSM_{m}_probability.tif')) as d:
+        with rasterio.open(os.path.join(ROOT, '06_Probability_Maps', '10x', f'FSM_{m}_probability.tif')) as d:
             P[m] = d.read(1); ok &= P[m] != d.nodata
     flood = (inv == 1) & ok
     print(f'valid cells {ok.sum():,}, base rate {flood.sum() / ok.sum():.4f}', flush=True)
@@ -56,11 +56,11 @@ else:
     margin = ok & (((flood) & (e_in <= 4)) | ((~flood) & (e_out <= 4)))       # within 50 m of the inventory edge
     narrow = flood & (maximum_filter(e_in, size=9) <= 2)         # corridor no wider than ~50 m
     del e_out
-    u = gpd.read_file(os.path.join(ROOT, 'geo_static.json')).to_crs(3794)
+    u = gpd.read_file(os.path.join(ROOT, '00_External_Data', 'geo_static.json')).to_crs(3794)
     karst = rasterize(((g, 1) for g in u[u.ime.isin(KARST)].geometry), out_shape=inv.shape, transform=T, dtype='uint8').astype(bool) & ok
 
     # --- incident sites (same selection as 09m) ----------------------------------------------------------------------
-    ev = pd.read_excel(os.path.join(ROOT, 'Events_natural-disasters_2005-2026_all-atts.xlsx'),
+    ev = pd.read_excel(os.path.join(ROOT, '00_External_Data', 'Events_natural-disasters_2005-2026_all-atts.xlsx'),
                        usecols=['WGSLat', 'WGSLon', 'SkupinaDogodka', 'Dogodek']).dropna(subset=['WGSLat', 'WGSLon'])
     ev['key'] = ev.WGSLat.round(5).astype(str) + ',' + ev.WGSLon.round(5).astype(str)
     fl = ev[ev.Dogodek == 'poplave ob vodotokih']; fl = fl[fl.key.map(ev[ev.Dogodek.isin(
@@ -77,8 +77,8 @@ else:
 
 
     fr, fc = rc(s.WGSLon.values, s.WGSLat.values); o = inv[fr, fc] == 0; fr, fc = fr[o], fc[o]
-    cr, cc = rc(ct.WGSLon.values, ct.WGSLat.values)
-    print(f'sites: {len(fr):,} river-flood outside inventory, {len(cr):,} comparison', flush=True)
+    cr, cc = rc(ct.WGSLon.values, ct.WGSLat.values); o = inv[cr, cc] == 0; cr, cc = cr[o], cc[o]     # both classes outside (2026-12-23)
+    print(f'sites outside the inventory: {len(fr):,} river-flood, {len(cr):,} comparison', flush=True)
 
 
     def hist_scores(s, wp, wn, nb=20000):

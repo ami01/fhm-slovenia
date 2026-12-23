@@ -4,20 +4,20 @@
     CUDA_VISIBLE_DEVICES=1 PYTHONPATH=<dir with openpyxl> python 00_Scripts/09n_aoa.py
 Dissimilarity index DI = distance to the nearest training sample in predictor space / mean training-to-training distance.
   * Predictors: the 16 continuous inputs (log1p for flow accumulation, SPI, LS factor, as in training), standardised with
-    the training mean/sd and weighted by mean |SHAP| (10x, mean of the four learners, 09_Analysis/shap_v2).
+    the training mean/sd and weighted by mean |SHAP| (10x, mean of the four learners, 09_Analysis/shap).
     The four categorical inputs (LULC, soil, lithology, hydrogeology) are label codes, for which a Euclidean distance has
     no meaning; they are checked separately: a cell is "novel" if any of its classes never occurs in the training data.
   * Reference: a random 150,000 of the 798k training samples (seeded), the same for the map and the threshold.
   * Threshold: DI of each sample to the training samples of the OTHER spatial-CV folds (08e blocks), outlier-trimmed
     maximum (largest value <= Q3 + 1.5 IQR), as in CAST::aoa.
-Outputs → 09_Analysis/aoa_v2/: DI_100m.tif, AOA_100m.tif (1 inside, 0 outside, 2 categorical novelty), summary.json,
+Outputs → 09_Analysis/aoa/: DI_100m.tif, AOA_100m.tif (1 inside, 0 outside, 2 categorical novelty), summary.json,
 skill_by_di.csv (spatial-CV and regime-CV fold predictions binned by DI), incidents_by_aoa.csv
 """
 import json, os, numpy as np, pandas as pd, rasterio, torch
 from sklearn.metrics import roc_auc_score
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '09_Analysis', 'aoa_v2'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(ROOT, '09_Analysis', 'aoa'); os.makedirs(OUT, exist_ok=True)
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
 CAT = ['LULC', 'Pedoloska_grouped', 'lito_poly_250_d96_grouped', 'Hgk_grouped']
 CONT = [f for f in FEATURES if f not in CAT]
@@ -26,9 +26,9 @@ NREF, F, SEED = 150_000, 8, 42                        # F: 12.5 m -> 100 m decim
 DEV = torch.device('cuda')
 rng = np.random.default_rng(SEED)
 
-S = pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', 'v2', 'samples_train.parquet'))
+S = pd.read_parquet(os.path.join(ROOT, '03_Samples', '10x', 'samples_train.parquet'))
 mu, sd = S[CONT].mean(), S[CONT].std()
-sh = pd.read_csv(os.path.join(ROOT, '09_Analysis', 'shap_v2', 'shap_importance_all_sizes.csv'))
+sh = pd.read_csv(os.path.join(ROOT, '09_Analysis', 'shap', 'shap_importance_all_sizes.csv'))
 w = sh[(sh.SampleSize == '10x') & (sh.Model != 'Ensemble_mean')].groupby('Feature').MeanAbsSHAP.mean().reindex(CONT)
 assert w.notna().all(), w[w.isna()]
 w = w / w.sum(); print('weights:', w.round(3).to_dict(), flush=True)
@@ -50,7 +50,7 @@ dbar = float(torch.cdist(R[k[:10000]], R[k[10000:]]).mean())     # mean training
 print(f'mean training distance {dbar:.4f}', flush=True)
 
 # --- threshold from cross-fold DI (08e folds) and DI of every CV sample -----------------------------------------
-A = pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', 'v2', f'samples_{s}.parquet')) for s in ('train', 'test')],
+A = pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples', '10x', f'samples_{s}.parquet')) for s in ('train', 'test')],
               ignore_index=True)
 bx = ((A.x_3794 - A.x_3794.min()) // 50_000).astype(int); by = ((A.y_3794 - A.y_3794.min()) // 50_000).astype(int)
 A['fold'] = ((bx * 2 + by) % 5) + 1
@@ -63,7 +63,7 @@ q1, q3 = np.percentile(A.DI_cv, [25, 75]); thr = float(A.DI_cv[A.DI_cv <= q3 + 1
 print(f'AOA threshold DI = {thr:.4f}; CV samples outside: {(A.DI_cv > thr).mean():.3%}', flush=True)
 
 # --- national DI map at 100 m -----------------------------------------------------------------------------------
-FD = os.path.join(ROOT, '01_Input_Features_v2')
+FD = os.path.join(ROOT, '01_Input_Features')
 with rasterio.open(os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif')) as d:
     h, wd = d.height // F, d.width // F
     inv = d.read(1, out_shape=(h, wd), resampling=rasterio.enums.Resampling.nearest); ok = inv != d.nodata
@@ -109,10 +109,10 @@ def skill(P, tag, di_col):
 
 
 K = ['x_3794', 'y_3794']
-rows = skill(pd.read_parquet(os.path.join(ROOT, '09_Analysis', 'spatial_cv_v2', '10x_v2', 'fold_predictions.parquet'))
+rows = skill(pd.read_parquet(os.path.join(ROOT, '09_Analysis', 'spatial_cv', '10x', 'fold_predictions.parquet'))
              .merge(A[K + ['DI_cv']], on=K, how='left'), 'block CV (08e)', 'DI_cv')
 for mode in ('regime', 'buffer5000'):
-    fp = os.path.join(ROOT, '09_Analysis', 'transfer_v2', mode, 'fold_predictions.parquet')
+    fp = os.path.join(ROOT, '09_Analysis', 'transfer', mode, 'fold_predictions.parquet')
     if not os.path.exists(fp): continue
     P = pd.read_parquet(fp)
     if mode == 'regime':                                  # DI to the training data of the other regimes
@@ -128,7 +128,7 @@ print(pd.DataFrame(rows).round(3).to_string(index=False), flush=True)
 
 # --- incident sites inside vs outside the AOA ---------------------------------------------------------------------
 from pyproj import Transformer
-ev = pd.read_excel(os.path.join(ROOT, 'Events_natural-disasters_2005-2026_all-atts.xlsx'),
+ev = pd.read_excel(os.path.join(ROOT, '00_External_Data', 'Events_natural-disasters_2005-2026_all-atts.xlsx'),
                    usecols=['WGSLat', 'WGSLon', 'SkupinaDogodka', 'Dogodek']).dropna(subset=['WGSLat', 'WGSLon'])
 ev['key'] = ev.WGSLat.round(5).astype(str) + ',' + ev.WGSLon.round(5).astype(str)
 fl = ev[ev.Dogodek == 'poplave ob vodotokih']; fl = fl[fl.key.map(ev[ev.Dogodek.isin(
@@ -136,7 +136,7 @@ fl = ev[ev.Dogodek == 'poplave ob vodotokih']; fl = fl[fl.key.map(ev[ev.Dogodek.
 s = fl.drop_duplicates('key'); ct = ev[ev.SkupinaDogodka.isin(['Močan veter', 'Visok sneg', 'Žled'])]
 ct = ct[ct.key.map(ct.key.value_counts()) < 20].drop_duplicates('key'); ct = ct[~ct.key.isin(set(ev.loc[ev.SkupinaDogodka == 'Poplave', 'key']))]
 tr = Transformer.from_crs(4326, 3794, always_xy=True)
-with rasterio.open(os.path.join(ROOT, '06_Probability_Maps_v2', 'v2', 'FSM_Ensemble_mean_probability.tif')) as dp, \
+with rasterio.open(os.path.join(ROOT, '06_Probability_Maps', '10x', 'FSM_Ensemble_mean_probability.tif')) as dp, \
         rasterio.open(os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif')) as di_:
     pmap = dp.read(1); invf = di_.read(1); Tf = dp.transform
 
@@ -149,7 +149,7 @@ def sample(df_, lab):
     return d[(d.p != -9999) & (d.aoa != 255)]
 
 
-I = pd.concat([sample(s, 1), sample(ct, 0)]); I = I[~((I.label == 1) & (I.inv == 1))]   # reports outside the inventory
+I = pd.concat([sample(s, 1), sample(ct, 0)]); I = I[I.inv != 1]   # both classes outside the inventory (2026-12-23)
 rows = []
 for name, g in (('all', I), ('inside AOA', I[I.aoa == 1]), ('outside AOA (DI)', I[I.aoa == 0]), ('categorical novelty', I[I.aoa == 2])):
     rows.append(dict(sites=name, n_flood=int((g.label == 1).sum()), n_comparison=int((g.label == 0).sum()),

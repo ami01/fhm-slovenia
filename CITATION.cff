@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the article and this software."
-title: "Beyond the training inventory: transferability and independent validation of national machine-learning flood susceptibility maps for Slovenia: code"
+title: "Validating national flood susceptibility maps beyond their training inventory with civil-protection reports: a test in Slovenia: code"
 type: software
 license: MIT
 repository-code: "https://github.com/ami01/fhm-slovenia"

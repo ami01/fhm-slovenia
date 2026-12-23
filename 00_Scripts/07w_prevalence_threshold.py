@@ -1,12 +1,12 @@
 """
 07w — Prevalence-correct threshold chosen WITHOUT the test data (review 2026-10-09).
 ====================================================================================
-    MODEL_TAG=v2 python 00_Scripts/07w_prevalence_threshold.py
+    MODEL_TAG=10x python 00_Scripts/07w_prevalence_threshold.py
 The balanced 1:1 threshold over-flags at the national 5.6 % base rate (FBI 1.7-2.1). Here each model's threshold
 maximises CSI on the training VALIDATION split (same 10 % split as 05v2_train), with non-flood rows reweighted so the
 split has the national prevalence (π = 0.0563). The test set and the national maps are not used for the choice.
 The binary maps are then rebuilt from the v2 probability maps and verified at the base rate against the inventory.
-Outputs → 07_Classified_Maps_v2/<tag>_prev/FSM_<model>_binary.tif; 09_Analysis/threshold_prevalence/<tag>.csv
+Outputs → 07_Classified_Maps/<tag>_prev/FSM_<model>_binary.tif; 09_Analysis/threshold_prevalence/<tag>.csv
 """
 import json, os, joblib, numpy as np, pandas as pd, rasterio, torch, torch.nn as nn, xgboost as xgb
 from catboost import CatBoostClassifier
@@ -14,10 +14,10 @@ from sklearn.model_selection import train_test_split
 from rasterio.windows import Window
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TAG = os.environ.get('MODEL_TAG', 'v2'); PI = 0.0563; SEED = 42
-MDL = os.path.join(ROOT, '04_Models_v2', TAG)
-PM = os.path.join(ROOT, '06_Probability_Maps_v2', TAG)
-OUTB = os.path.join(ROOT, '07_Classified_Maps_v2', f'{TAG}_prev'); os.makedirs(OUTB, exist_ok=True)
+TAG = os.environ.get('MODEL_TAG', '10x'); PI = 0.0563; SEED = 42
+MDL = os.path.join(ROOT, '04_Models', TAG)
+PM = os.path.join(ROOT, '06_Probability_Maps', TAG)
+OUTB = os.path.join(ROOT, '07_Classified_Maps', f'{TAG}_prev'); os.makedirs(OUTB, exist_ok=True)
 OUT = os.path.join(ROOT, '09_Analysis', 'threshold_prevalence'); os.makedirs(OUT, exist_ok=True)
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
 MODELS = ['XGBoost', 'Ensemble_mean', 'CatBoost', 'RF', 'DNN']
@@ -35,7 +35,7 @@ class FloodDNN(nn.Module):
     def forward(self, x): return self.net(x)
 
 
-tr = pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', TAG, 'samples_train.parquet'))
+tr = pd.read_parquet(os.path.join(ROOT, '03_Samples', TAG, 'samples_train.parquet'))
 X, y = tr[FEATURES].values.astype(np.float32), tr.label.values.astype(np.float32)
 _, X_va, _, y_va = train_test_split(X, y, test_size=0.1, stratify=y, random_state=SEED)   # identical split to 05v2
 rf = joblib.load(os.path.join(MDL, 'model_rf.pkl'))

@@ -1,7 +1,7 @@
 {
-  "title": "Beyond the training inventory: transferability and independent validation of national machine-learning flood susceptibility maps for Slovenia: code",
+  "title": "Validating national flood susceptibility maps beyond their training inventory with civil-protection reports: a test in Slovenia: code",
   "upload_type": "software",
-  "description": "Python pipeline (data preparation, model training, spatial cross-validation, transferability tests, verification at the true base rate, validation against civil-protection flood reports, figures and tables) for the article 'Beyond the training inventory: transferability and independent validation of national machine-learning flood susceptibility maps for Slovenia' (Arora and Petan, submitted to the Journal of Hydrology). The maps and model inputs are in a separate Zenodo data deposit.",
+  "description": "Python pipeline (data preparation, model training, spatial cross-validation, transferability tests, verification at the true base rate, validation against civil-protection flood reports, figures and tables) for the article 'Validating national flood susceptibility maps beyond their training inventory with civil-protection reports: a test in Slovenia' (Arora and Petan). The maps and model inputs are in a separate Zenodo data deposit.",
   "creators": [
     {
       "name": "Arora, Aman",

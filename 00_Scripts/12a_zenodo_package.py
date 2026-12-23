@@ -35,22 +35,22 @@ FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selec
 
 # folder name in the deposit -> list of source files (relative to ROOT)
 SOURCES = {
-    'probability_maps': [f'06_Probability_Maps_v2/v2/FSM_{m}_probability.tif' for m in MODELS],
-    'binary_maps_screening': [f'07_Classified_Maps_v2/v2/FSM_{m}_binary.tif' for m in MODELS],
-    'binary_maps_prevalence': [f'07_Classified_Maps_v2/v2_prev/FSM_{m}_binary.tif' for m in MODELS],
+    'probability_maps': [f'06_Probability_Maps/10x/FSM_{m}_probability.tif' for m in MODELS],
+    'binary_maps_screening': [f'07_Classified_Maps/10x/FSM_{m}_binary.tif' for m in MODELS],
+    'binary_maps_prevalence': [f'07_Classified_Maps/10x_prev/FSM_{m}_binary.tif' for m in MODELS],
     # the layer behind the 8.8 / 87.6 / 3.6 % in the text (09k run on the v2 map set)
-    'model_agreement': ['09_Analysis/overflag_v2_v2/agreement4_binary.tif', '09_Analysis/overflag_v2_v2/agreement4.csv'],
-    'area_of_applicability': ['09_Analysis/aoa_v2/AOA_100m.tif', '09_Analysis/aoa_v2/DI_100m.tif',
-                              '09_Analysis/aoa_v2/summary.json'],
-    'warning_units': ['09_Analysis/unit_share_v2/warning_units_flood_prone.csv'],
-    'conditioning_factors': [f'01_Input_Features_v2/{f}.tif' for f in FEATURES] + ['01_Input_Features_v2/Flooded_NoFlood.tif'],
-    'models': [f'04_Models_v2/v2/{f}' for f in ('model_rf.pkl', 'model_xgb.json', 'model_cat.cbm', 'model_dnn.pt',
+    'model_agreement': ['09_Analysis/overflag/agreement4_binary.tif', '09_Analysis/overflag/agreement4.csv'],
+    'area_of_applicability': ['09_Analysis/aoa/AOA_100m.tif', '09_Analysis/aoa/DI_100m.tif',
+                              '09_Analysis/aoa/summary.json'],
+    'warning_units': ['09_Analysis/unit_share/warning_units_flood_prone.csv'],
+    'conditioning_factors': [f'01_Input_Features/{f}.tif' for f in FEATURES] + ['01_Input_Features/Flooded_NoFlood.tif'],
+    'models': [f'04_Models/10x/{f}' for f in ('model_rf.pkl', 'model_xgb.json', 'model_cat.cbm', 'model_dnn.pt',
                                                 'scaler.pkl', 'thresholds.json')],
-    'samples': ['03_Samples_v2/v2/samples_train.parquet', '03_Samples_v2/v2/samples_test.parquet'],
+    'samples': ['03_Samples/10x/samples_train.parquet', '03_Samples/10x/samples_test.parquet'],
 }
 
-SCREEN = json.load(open(os.path.join(ROOT, '04_Models_v2', 'v2', 'thresholds.json')))['thresholds']
-PREV = json.load(open(os.path.join(ROOT, '09_Analysis', 'threshold_prevalence', 'v2_thresholds.json')))
+SCREEN = json.load(open(os.path.join(ROOT, '04_Models', '10x', 'thresholds.json')))['thresholds']
+PREV = json.load(open(os.path.join(ROOT, '09_Analysis', 'threshold_prevalence', '10x_thresholds.json')))
 
 
 def md5(path, buf=1 << 24):

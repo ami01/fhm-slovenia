@@ -1,5 +1,7 @@
-"""
-00y — Rebuild the faulty conditioning factors (v2, review 2026-10-09). Writes 01_Input_Features_v2/.
+"""HISTORICAL (2026-11-20): compares the first and the corrected predictor set. The first-set rasters and maps were removed
+when the project was reduced to the final run; the outputs are kept in 09_Analysis/input_audit/. Not rerunnable as is.
+
+00y — Rebuild the faulty conditioning factors (v2, review 2026-10-09). Writes 01_Input_Features/.
 ====================================================================================================
 Faults found by 00z_input_audit.py and fixed here, on the reference 12.5 m grid (19,909 × 12,996, EPSG:3794):
 
@@ -20,7 +22,7 @@ import os, sys, time, numpy as np, rasterio
 from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-F1, F2 = os.path.join(ROOT, '01_Input_Features'), os.path.join(ROOT, '01_Input_Features_v2')
+F1, F2 = os.path.join(ROOT, '01_Input_Features'), os.path.join(ROOT, '01_Input_Features')
 os.makedirs(F2, exist_ok=True)
 DRAIN_KM2 = 1.0
 t0 = time.time()

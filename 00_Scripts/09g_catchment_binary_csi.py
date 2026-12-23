@@ -56,7 +56,7 @@ valid_t = truth != nod_t
 print('grid %dx%d | inventory flood cells %d (%.2f%% of valid)'
       % (H, W, int((truth == 1).sum()), 100 * (truth == 1).sum() / valid_t.sum()), flush=True)
 
-cat = gpd.read_file(os.path.join(ROOT, 'CN_zonal_stats_227catchments.gpkg')).to_crs(3794)
+cat = gpd.read_file(os.path.join(ROOT, '00_External_Data', 'CN_zonal_stats_227catchments.gpkg')).to_crs(3794)
 cat = cat.reset_index(drop=True)
 cat['idx'] = np.arange(1, len(cat) + 1)          # 0 reserved for "outside"
 cid = rasterize([(g, i) for g, i in zip(cat.geometry, cat.idx)],

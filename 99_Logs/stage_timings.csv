@@ -42,3 +42,10 @@ stage,script,date,start,end,duration_s,duration_human,status,source,notes
 05v2_lulc_ablation,05v2_train.py,2026-10-23,12:16:30,12:29:15,765,12m 45s,OK,manual,paired 1x ablation: v2_1x_abl_base and v2_1x_noLULC (DROP_FEATURES=LULC)
 08e_shift25000,08e_spatial_cv_v2.py,2026-10-23,12:13:14,13:15:16,3722,62m 2s,OK,manual,BLOCK_OFFSET_M=25000 SAMPLE_SET=v2: grid-origin sensitivity
 09p,09p_regime_failure_profile.py,2026-11-04,17:08:34,17:08:44,10,10s,OK,wall clock,"predictor profile of karst misses and sub-Pannonian false alarms (leave-one-regime-out)"
+09i,09i_incident_report_validation.py,2026-12-23,,,62,1m 02s,OK,wall clock,"report test with both classes outside the inventory"
+09j,09j_incident_baselines.py,2026-12-23,,,44,0m 44s,OK,wall clock,"report test with both classes outside the inventory"
+09j_hardneg,09j_incident_baselines.py,2026-12-23,,,39,0m 39s,OK,wall clock,"report test with both classes outside the inventory"
+09j_prev,09j_incident_baselines.py,2026-12-23,,,39,0m 39s,OK,wall clock,"report test with both classes outside the inventory"
+09m,09m_operating_curve.py,2026-12-23,,,46,0m 46s,OK,wall clock,"report test with both classes outside the inventory"
+09n,09n_aoa.py,2026-12-23,,,146,2m 26s,OK,wall clock,"report test with both classes outside the inventory"
+09o,09o_resolution_sensitivity.py,2026-12-23,,,240,4m 00s,OK,wall clock,"report test with both classes outside the inventory"

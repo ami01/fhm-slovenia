@@ -1,0 +1,32 @@
+flood sites outside inventory 5019, of which Aug 2023 3076; comparison sites outside inventory 27334 (1590 inside left out)
+        model   AUC  CI_lo  CI_hi  AUC_aug2023  CI_lo_aug  CI_hi_aug  AUC_other_dates
+      XGBoost 0.766  0.760  0.772        0.799      0.792      0.807            0.713
+Ensemble_mean 0.768  0.761  0.774        0.799      0.792      0.806            0.718
+     CatBoost 0.764  0.758  0.770        0.792      0.785      0.799            0.719
+           RF 0.761  0.755  0.768        0.790      0.782      0.797            0.717
+          DNN 0.756  0.750  0.763        0.787      0.779      0.794            0.708
+                                                              predictor   AUC
+                                                           ensemble map 0.768
+                                                  distance to river (−) 0.697
+                                                               HAND (−) 0.710
+                                                          elevation (−) 0.451
+HAND + distance to river + elevation, 5-fold logistic on the test sites 0.731
+                ensemble + the three terrain variables, 5-fold logistic 0.774
+AUC gain of the ensemble over HAND: 0.0574 (95 % CI 0.0528-0.0621)
+                                     band  elev_min  elev_max  n_flood  n_comp  AUC_ensemble  AUC_HAND
+                                        0     0.000   243.542    792.0  5679.0         0.697     0.653
+                                        1   243.584   302.225    567.0  5904.0         0.760     0.715
+                                        2   302.228   371.704   1342.0  5128.0         0.818     0.756
+                                        3   371.716   479.503   1415.0  5055.0         0.802     0.722
+                                        4   479.532  1727.095    903.0  5568.0         0.793     0.737
+elevation-matched (comparison reweighted)       NaN       NaN      NaN     NaN         0.774       NaN
+                      vs Močan veter only       NaN       NaN      NaN 23392.0         0.766       NaN
+                       vs Visok sneg only       NaN       NaN      NaN  3158.0         0.761       NaN
+                             vs Žled only       NaN       NaN      NaN   784.0         0.835       NaN
+median elevation: flood 360 m, comparison 326 m
+        model  flagged_flood  flagged_comp  ratio  flagged50_flood  flagged50_comp  ratio50
+      XGBoost          0.157         0.040  3.947            0.528           0.193    2.731
+Ensemble_mean          0.154         0.039  3.947            0.518           0.185    2.801
+     CatBoost          0.202         0.055  3.652            0.566           0.221    2.565
+           RF          0.184         0.047  3.960            0.555           0.201    2.756
+          DNN          0.273         0.083  3.293            0.622           0.257    2.422

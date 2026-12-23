@@ -10,9 +10,9 @@ regime: the 26 ARSO hydrological warning units (geo_static.json) are grouped a p
 buffer: the 08e folds (50 km blocks, checkerboard), but training samples within BUFFER_M of any test sample are removed,
   so no training point touches the test area (08e's blocks share edges).
 Learners and settings as 08e (RF 200 trees; XGBoost/CatBoost 500 rounds with early stopping on a 10 % validation split of
-the training data; DNN 128-64-32-16). Scores at the model's national threshold (04_Models_v2/v2/thresholds.json) and at
-a threshold from the training validation split; AUC is threshold-free. Samples: 03_Samples_v2/v2 (v2 features).
-Outputs → 09_Analysis/transfer_v2/<mode>/{per_fold_metrics.csv, mean_metrics.csv, fold_predictions.parquet}
+the training data; DNN 128-64-32-16). Scores at the model's national threshold (04_Models/10x/thresholds.json) and at
+a threshold from the training validation split; AUC is threshold-free. Samples: 03_Samples/10x (v2 features).
+Outputs → 09_Analysis/transfer/<mode>/{per_fold_metrics.csv, mean_metrics.csv, fold_predictions.parquet}
 """
 import gc, json, os, time, warnings
 warnings.filterwarnings('ignore')
@@ -30,8 +30,8 @@ from torch.utils.data import TensorDataset, DataLoader
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODE, BUF = os.environ.get('MODE', 'regime'), float(os.environ.get('BUFFER_M', 5000))
 FEATURES = [l.strip() for l in open(os.path.join(ROOT, '02_Collinearity', 'selected_features.txt')) if l.strip()]
-THR = json.load(open(os.path.join(ROOT, '04_Models_v2', 'v2', 'thresholds.json')))['thresholds']
-OUT = os.path.join(ROOT, '09_Analysis', 'transfer_v2', MODE if MODE == 'regime' else f'buffer{int(BUF)}'); os.makedirs(OUT, exist_ok=True)
+THR = json.load(open(os.path.join(ROOT, '04_Models', '10x', 'thresholds.json')))['thresholds']
+OUT = os.path.join(ROOT, '09_Analysis', 'transfer', MODE if MODE == 'regime' else f'buffer{int(BUF)}'); os.makedirs(OUT, exist_ok=True)
 SEED = 42; DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu'); np.random.seed(SEED); torch.manual_seed(SEED)
 REGIMES = {
     'Alpine': ['Zgornja Soča', 'Srednja Soča', 'Idrijca', 'Zgornja Sava', 'Sora', 'Kamniška Bistrica', 'Savinja', 'Zgornja Drava'],
@@ -40,10 +40,10 @@ REGIMES = {
     'sub-Mediterranean': ['Morje', 'Vipava', 'Rižana in Dragonja'],
     'central basins': ['Ljubljanica', 'Gradaščica', 'Srednja Sava']}
 
-df = pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples_v2', 'v2', f'samples_{k}.parquet')) for k in ('train', 'test')],
+df = pd.concat([pd.read_parquet(os.path.join(ROOT, '03_Samples', '10x', f'samples_{k}.parquet')) for k in ('train', 'test')],
                ignore_index=True)
 if MODE == 'regime':
-    u = gpd.read_file(os.path.join(ROOT, 'geo_static.json')).to_crs(3794)
+    u = gpd.read_file(os.path.join(ROOT, '00_External_Data', 'geo_static.json')).to_crs(3794)
     u['regime'] = u.ime.map({n: r for r, ns in REGIMES.items() for n in ns})
     assert u.regime.notna().all(), u.ime[u.regime.isna()].tolist()
     pts = gpd.GeoDataFrame(df[['x_3794', 'y_3794']], geometry=gpd.points_from_xy(df.x_3794, df.y_3794), crs=3794)

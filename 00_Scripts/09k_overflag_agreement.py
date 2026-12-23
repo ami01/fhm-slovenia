@@ -6,7 +6,7 @@ For each binary map: area flagged outside the inventory, split by distance to th
 binary maps flagging a cell (the ensemble is their mean, not an independent fifth vote; the binary maps
 avoid the quintile-class construction of 09_Analysis/spatial_agreement_map.tif). Also: of the river-flood
 incident sites outside the inventory that the ensemble flags, how far are they from the inventory?
-Outputs → 09_Analysis/overflag_v2/: overflag_by_distance.csv, agreement4.csv, agreement4_binary.tif,
+Outputs → 09_Analysis/overflag[_<set>]/: overflag_by_distance.csv, agreement4.csv, agreement4_binary.tif,
           incident_hits_by_distance.csv
 """
 import os, numpy as np, pandas as pd, rasterio
@@ -16,9 +16,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZE = os.environ.get('MAP_SIZE', '10x')
 MAPSET = os.environ.get('MAP_SET')
 F = os.path.join(ROOT, '01_Input_Features')
-CM = os.path.join(ROOT, '07_Classified_Maps_v2', MAPSET) if MAPSET else os.path.join(ROOT, '07_Classified_Maps', SIZE)
-OUT = os.path.join(ROOT, '09_Analysis', 'overflag_v2' + (f'_{MAPSET}' if MAPSET else '')); os.makedirs(OUT, exist_ok=True)
-HAND = os.path.join(ROOT, '01_Input_Features_v2' if MAPSET == 'v2' else '01_Input_Features', 'hand.tif')
+CM = os.path.join(ROOT, '07_Classified_Maps', MAPSET) if MAPSET else os.path.join(ROOT, '07_Classified_Maps', SIZE)
+OUT = os.path.join(ROOT, '09_Analysis', 'overflag' + (f'_{MAPSET}' if MAPSET and MAPSET != '10x' else '')); os.makedirs(OUT, exist_ok=True)
+HAND = os.path.join(ROOT, '01_Input_Features', 'hand.tif')
 MODELS = ['XGBoost', 'Ensemble_mean', 'CatBoost', 'RF', 'DNN']
 with rasterio.open(os.path.join(F, 'Flooded_NoFlood.tif')) as d:
     inv = d.read(1); nd = d.nodata; prof = d.profile; px = abs(d.transform.a) ** 2 / 1e6

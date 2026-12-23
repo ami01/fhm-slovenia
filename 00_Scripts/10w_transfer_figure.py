@@ -1,14 +1,14 @@
 """
 10w — Transferability figure (review 2026-10-09): (a) dissimilarity index and area of applicability (09n),
 (b) ensemble AUC per held-out unit under block CV, 5 km buffered block CV and leave-one-regime-out (08e, 08f).
-    python 00_Scripts/10w_transfer_figure.py  → 09_Analysis/aoa_v2/fig_transfer.{png,pdf}
+    python 00_Scripts/10w_transfer_figure.py  → 09_Analysis/aoa/fig_transfer.{png,pdf}
 """
 import json, os, numpy as np, pandas as pd, rasterio
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap, BoundaryNorm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-A = os.path.join(ROOT, '09_Analysis', 'aoa_v2'); TV = os.path.join(ROOT, '09_Analysis', 'transfer_v2')
+A = os.path.join(ROOT, '09_Analysis', 'aoa'); TV = os.path.join(ROOT, '09_Analysis', 'transfer')
 INK, INK2, SURF = '#0b0b0b', '#52514e', '#fcfcfb'
 plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 7, 'figure.facecolor': SURF, 'axes.facecolor': SURF})
 thr = json.load(open(os.path.join(A, 'summary.json')))['threshold']
@@ -28,7 +28,7 @@ ax.set_title('(a) Dissimilarity index (share of AOA threshold)', loc='left', fon
 
 ax = axs[1]
 F = []
-p = os.path.join(ROOT, '09_Analysis', 'spatial_cv_v2', '10x_v2', 'per_fold_metrics.csv')
+p = os.path.join(ROOT, '09_Analysis', 'spatial_cv', '10x', 'per_fold_metrics.csv')
 e = pd.read_csv(p); e = e[(e.Model == 'Ensemble_mean') & (e.threshold_rule == 'national')]
 F.append(('50 km block CV', e.Fold.astype(str).values, e.AUC.values))
 for mode, lab in (('buffer5000', 'block CV, 5 km buffer'), ('regime', 'leave-one-regime-out')):

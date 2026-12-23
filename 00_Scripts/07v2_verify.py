@@ -1,14 +1,16 @@
-"""
+"""HISTORICAL (2026-11-20): compares the first and the corrected predictor set. The first-set rasters and maps were removed
+when the project was reduced to the final run; the outputs are kept in 09_Analysis/input_audit/. Not rerunnable as is.
+
 07v2 — Verification of delivered binary maps at the true base rate, v1 production maps vs v2 maps (review 2026-10-09).
     python 00_Scripts/07v2_verify.py   -> 09_Analysis/verification_v2/verification.csv
 Scores every cell valid in the inventory AND in all compared maps (one common cell set): POD, FAR, POFD, FBI, CSI, ETS,
-flagged area. 'v1' = production maps (07_Classified_Maps/10x), 'v2' = 07_Classified_Maps_v2/v2.
+flagged area. 'v1' = production maps (07_Classified_Maps/10x), 'v2' = 07_Classified_Maps/v2.
 """
 import os, numpy as np, pandas as pd, rasterio
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '09_Analysis', 'verification_v2'); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(ROOT, '09_Analysis', 'input_audit'); os.makedirs(OUT, exist_ok=True)
 MODELS = ['XGBoost', 'Ensemble_mean', 'CatBoost', 'RF', 'DNN']
-SETS = {'v1': os.path.join(ROOT, '07_Classified_Maps', '10x'), 'v2': os.path.join(ROOT, '07_Classified_Maps_v2', 'v2')}
+SETS = {'v1': os.path.join(ROOT, '07_Classified_Maps', '10x'), 'v2': os.path.join(ROOT, '07_Classified_Maps', '10x')}
 with rasterio.open(os.path.join(ROOT, '01_Input_Features', 'Flooded_NoFlood.tif')) as d:
     inv = d.read(1); ok = inv != d.nodata; px = abs(d.transform.a) ** 2 / 1e6
 maps = {}

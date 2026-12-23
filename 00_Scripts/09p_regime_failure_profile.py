@@ -3,14 +3,14 @@
   Dinaric karst  flood samples the withheld-regime ensemble missed vs detected
   sub-Pannonian  non-flood samples it flagged vs did not flag
     python 00_Scripts/09p_regime_failure_profile.py
-Reads 09_Analysis/transfer_v2/regime/fold_predictions.parquet and samples the corrected predictor stack (01_Input_Features_v2)
-at each sample location. Writes 09_Analysis/transfer_v2/regime/failure_profile.csv (medians and class shares per group).
+Reads 09_Analysis/transfer/regime/fold_predictions.parquet and samples the corrected predictor stack (01_Input_Features)
+at each sample location. Writes 09_Analysis/transfer/regime/failure_profile.csv (medians and class shares per group).
 """
 import os
 import numpy as np, pandas as pd, rasterio
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REG = os.path.join(ROOT, '09_Analysis', 'transfer_v2', 'regime')
+REG = os.path.join(ROOT, '09_Analysis', 'transfer', 'regime')
 THR = 0.57
 SOIL = {0: 'non-soil and artificial', 2: 'rendzina', 3: 'brown calcareous', 5: 'eutric brown', 9: 'alluvial and colluvial',
         11: 'pseudogley', 12: 'gley and peat'}
@@ -20,7 +20,7 @@ P = pd.read_parquet(os.path.join(REG, 'fold_predictions.parquet'))
 P = P[P.fold.isin(['Dinaric karst', 'sub-Pannonian'])].copy()
 for name, f in (('hand', 'hand'), ('elevation', 'elevation'), ('dist_river', 'Distance_to_River'), ('soil', 'Pedoloska_grouped'),
                 ('litho', 'lito_poly_250_d96_grouped')):
-    with rasterio.open(os.path.join(ROOT, '01_Input_Features_v2', f + '.tif')) as d:
+    with rasterio.open(os.path.join(ROOT, '01_Input_Features', f + '.tif')) as d:
         a = d.read(1)
         r, c = rasterio.transform.rowcol(d.transform, P.x_3794.values, P.y_3794.values)
         P[name] = a[np.asarray(r), np.asarray(c)]
