@@ -171,7 +171,7 @@ open(os.path.join(OUT, 'units.tex'), 'w').write(table(
 I = os.path.join(A, 'incident_baselines')
 C = pd.read_csv(os.path.join(I, 'auc_ci.csv')).set_index('model').loc[ORDER]
 rows = [[NAME[m], f'{r.AUC:.3f} ({r.CI_lo:.3f}--{r.CI_hi:.3f})', f'{r.AUC_aug2023:.3f} ({r.CI_lo_aug:.3f}--{r.CI_hi_aug:.3f})', f3(r.AUC_other_dates)] for m, r in C.iterrows()]
-t1 = table('$AUC$ separating river-flood sites from wind, snow and ice sites ($n = 27\\,334$), both outside the inventory, with bootstrap 95\\,\\% intervals.',
+t1 = table('$AUC$ separating river-flood sites from wind, snow and ice sites ($n = 27\\,334$), both outside the inventory, with 95\\,\\% intervals from a bootstrap of 10\\,km blocks.',
            'tab:s-inc-auc', ['Model', 'All dates ($n = 5\\,019$)', 'August 2023 ($n = 3\\,076$)', 'Other dates ($n = 1\\,943$)'], rows)
 Bz = pd.read_csv(os.path.join(I, 'baselines.csv'))
 rows = [[r.predictor.replace('−', '$-$'), f3(r.AUC)] for _, r in Bz.iterrows()]
@@ -199,7 +199,7 @@ rci = lambda r: f'{r.ratio:.2f} ({r.CI_lo:.2f}--{r.CI_hi:.2f})'
 H = pd.read_csv(os.path.join(I, 'thresholds.csv'))
 rows = [[r.sites, r.condition, f'{100 * r.flood:.1f}', f'{100 * r.comp:.1f}', rci(r)] for _, r in H.iterrows()]
 u1 = table('Ensemble map at the two thresholds: share of river-flood and of comparison sites outside the inventory that it flags, their ratio with '
-           'bootstrap 95\\,\\% interval, and the same for the terrain that only the screening threshold flags (between the two).', 'tab:s-inc-thr',
+           '95\\,\\% interval (bootstrap of 10\\,km blocks), and the same for the terrain that only the screening threshold flags (between the two).', 'tab:s-inc-thr',
            ['Flood sites', 'Terrain', 'Flood (\\%)', 'Comparison (\\%)', 'Ratio'], rows, align='llrrr')
 V = pd.read_csv(os.path.join(I, 'distance.csv'))
 rows = [['all' if r.beyond_m == 0 else f'$>$ {int(r.beyond_m)}', th(r.n_flood), th(r.n_comp), f'{100 * r.flood:.1f}', f'{100 * r.comp:.1f}', rci(r), f3(r.AUC), f3(r.AUC_HAND)] for _, r in V.iterrows()]
@@ -208,10 +208,16 @@ u2 = table('The same test for sites farther from the inventory (distance to the 
 G = pd.read_csv(os.path.join(I, 'regimes.csv'))
 nm = {'sub-Pannonian': 'Sub-Pannonian', 'sub-Mediterranean': 'Sub-Mediterranean', 'central basins': 'Central basins'}
 rows = [[nm.get(r.regime, r.regime), th(r.n_flood), th(r.n_comp), rci(r), f3(r.AUC), f3(r.AUC_HAND), f'{r.gain:.3f} ({r.gain_lo:.3f}--{r.gain_hi:.3f})'.replace('(-', '($-$').replace('--', '--')] for _, r in G.iterrows()]
-u3 = table('The same test within each hydrological regime, and the gain of the ensemble over HAND alone (paired bootstrap, 95\\,\\% interval). '
+u3 = table('The same test within each hydrological regime, and the gain of the ensemble over HAND alone (paired bootstrap of 10\\,km blocks, 95\\,\\% interval). '
            'Twelve flood and 127 comparison sites lie outside the warning units.', 'tab:s-inc-regime',
            ['Regime', 'Flood sites', 'Comparison', 'Ratio', '$AUC$', '$AUC$ HAND', 'Gain'], rows).replace('\\setlength{\\tabcolsep}{4pt}', '\\setlength{\\tabcolsep}{3pt}')
-open(os.path.join(OUT, 'report_tests.tex'), 'w').write('\n'.join([u1, u2, u3]))
+K = pd.read_csv(os.path.join(I, 'within_block.csv')); K = K[K.weight == 'pairs']; nm['all'] = 'All regimes'
+rows = [[nm.get(r.sites, r.sites), str(int(r.blocks)), f3(r.AUC), f3(r.AUC_HAND), f'{r.gain:.3f} ({r.gain_lo:.3f}--{r.gain_hi:.3f})'.replace('(-', '($-$').replace('--', '--')] for _, r in K.iterrows()]
+rows = [[c if not str(c).startswith('-') else '$-$' + str(c)[1:] for c in q] for q in rows]
+u4 = table('The test with flood and comparison sites taken from the same 10\\,km block only, which removes differences between regions. $AUC$ is the mean over blocks with both kinds '
+           'of site, weighted by the number of site pairs; 95\\,\\% intervals of the gain from resampling the blocks.', 'tab:s-inc-block',
+           ['Regime', 'Blocks', '$AUC$', '$AUC$ HAND', 'Gain'], rows)
+open(os.path.join(OUT, 'report_tests.tex'), 'w').write('\n'.join([u1, u2, u3, u4]))
 
 # ---- transferability ---------------------------------------------------------------------------------------------------
 out = []

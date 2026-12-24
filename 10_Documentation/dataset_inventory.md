@@ -13,7 +13,7 @@ Grid) — 258.8 M cells, 129.7 M of them inside the national boundary.
 
 | Raster | Type | Res | rows × cols | NoData | Size | Origin |
 |---|---|---|---|---|---|---|
-| `Flooded_NoFlood.tif` | int16, binary 0/1 | 12.5 m | 12996 × 19909 | −9999 | 3 MB | Rasterised from DRSV **IKPN Q500** flood-hazard polygons (500-year return period), dissolved to two classes |
+| `Flooded_NoFlood.tif` | int16, binary 0/1 | 12.5 m | 12996 × 19909 | −9999 | 3 MB | Rasterised from the union of the frequent, rare and extremely rare classes of the DRSV flood warning map (**Opozorilna karta poplav, OPKP v2**), dissolved to two classes. Checked 2026-12-24: the three source layers give exactly these 7,326,493 cells. Earlier versions of this file wrongly named IKPN Q500 |
 
 Class balance: 7,326,493 flood cells / 122,423,292 no-flood cells.
 

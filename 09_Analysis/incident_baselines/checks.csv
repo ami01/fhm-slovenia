@@ -1,0 +1,24 @@
+check,value,note
+"Q500, all polygons: area km2",746.023,date field DATP_ZAC
+"Q500, all polygons: share of flood sites inside",0.2038,
+"Q500, all polygons: share of comparison sites inside",0.0358,
+"Q500, all polygons: ensemble, share of flood sites flagged at the same comparison share",0.1445,
+"Q500, all polygons: ensemble AUC without the sites inside",0.7513,
+"Q500, edition before August 2023: area km2",484.9941,date field DATP_ZAC
+"Q500, edition before August 2023: share of flood sites inside",0.1283,
+"Q500, edition before August 2023: share of comparison sites inside",0.0221,
+"Q500, edition before August 2023: ensemble, share of flood sites flagged at the same comparison share",0.0877,
+"Q500, edition before August 2023: ensemble AUC without the sites inside",0.7596,
+"HAND alone, mean AUC over the five spatial folds",0.9223,
+"ensemble, mean AUC over the five spatial folds",0.9691,
+gain over HAND within 5 km blocks (pair weights),0.0263,521 blocks
+gain over HAND within 10 km blocks (pair weights),0.0286,209 blocks
+gain over HAND within 20 km blocks (pair weights),0.0398,70 blocks
+karst: share of flood sites with HAND = 0,0.3611,
+karst: share of comparison sites with HAND = 0,0.2837,
+"karst: gain over HAND, all sites",0.1121,
+karst: gain over HAND without zero-HAND sites,0.0477,
+Ljubljanica: ensemble AUC,0.7102,"88 flood, 1470 comparison sites"
+Ljubljanica: HAND AUC,0.6762,"88 flood, 1470 comparison sites"
+Ljubljanica below 300 m: ensemble AUC,0.5223,"62 flood, 656 comparison sites"
+Ljubljanica below 300 m: HAND AUC,0.632,"62 flood, 656 comparison sites"

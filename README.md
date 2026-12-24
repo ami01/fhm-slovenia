@@ -7,6 +7,17 @@ Code and results for: Arora, A., Petan, S. *Validating national flood susceptibi
 The manuscript itself is not part of this repository. The maps, conditioning factors, trained models and samples are
 on Zenodo: https://doi.org/10.5281/zenodo.23726819 (CC BY 4.0). Code licence: MIT.
 
+### Changes in v1.2.1: intervals of the report test, and the source of the flood inventory
+
+- The reports cluster in space, so the 95 % intervals now come from resampling 10 km blocks (`09j`). They are wider; the point values are those of
+  v1.2.0. Ensemble AUC 0.767 (0.746-0.786, was 0.761-0.774), gain over HAND 0.057 (0.040-0.075, was 0.053-0.061), ratio of flagged shares at the
+  screening threshold 3.3 (2.9-3.8, was 3.2-3.5).
+- New `within_block.csv`: flood and comparison sites of the same block only. The gain over HAND is then 0.029 (0.018-0.039).
+- New stage `09s` and `checks.csv`: single values quoted in the article, such as the official 500-year flood zone as a baseline.
+- The training inventory is the national flood warning map (Opozorilna karta poplav, version 2), not the IKPN Q500 layer named in earlier data notes.
+  `DATA_AVAILABILITY.md` and `10_Documentation/dataset_inventory.md` are corrected. `01c_merge_flood_zones.py` builds the Q500 variant, not the
+  published inventory. No model, map or raster changed.
+
 ### Correction in v1.2.0: the report test
 
 Up to v1.1.0 the test against civil-protection reports left out flood sites inside the flood inventory but kept the 1,590
@@ -84,7 +95,7 @@ paired land-use ablation; `10x_prev` / `10x_hardneg_prev` the maps at the preval
 | 06 | `06v2_predict` | National prediction (`MODEL_TAG`) |
 | 07 | `07w_prevalence_threshold` | Prevalence-correct threshold and maps |
 | 08 | `08e_spatial_cv_v2`, `08f_transfer_tests`, `08g_fold_composition`, `08v2_shap` | Spatial block CV, buffer and regime transfer, fold composition, SHAP |
-| 09 | `09d`–`09r` | Warning units, report rates and exposure, CN check, catchment skill, incident reports and baselines, over-flagging and agreement, operating curve, AOA, resolution, regime failures |
+| 09 | `09d`–`09s` | Warning units, report rates and exposure, CN check, catchment skill, incident reports and baselines, over-flagging and agreement, operating curve, AOA, resolution, regime failures |
 | 10 | `10e`, `10p`, `10s` (shared builders), `10t`, `10u`, `10w`, `10y`, `10z_*`, `10x`, `10xb` | Figures and supplement tables (`PACKAGE=<folder>` sets where the supplement tables are written); `10ze`, `10zf`: current figures |
 | 11 | `11a`–`11c` | Codebook, RABA→LULC and scripts documents |
 | 12 | `12a_zenodo_package` | Zenodo deposit |

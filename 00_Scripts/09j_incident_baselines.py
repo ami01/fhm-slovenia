@@ -4,7 +4,8 @@
 Same sites as 09i (river-flood sites outside the inventory vs wind/snow/ice sites outside it that were never
 flood-reported; placeholder coordinates reused >= 20 times removed). Until 2026-12-23 the comparison class also held the
 1,590 sites inside the inventory, which made the comparison uneven. Adds what a referee will ask:
-  * bootstrap 95 % CIs (2000 resamples, stratified) for every model's AUC, and for the ensemble's gain over HAND;
+  * bootstrap 95 % CIs (2000 resamples of 10 km blocks, flood and comparison sites together) for every model's AUC, and for the
+    ensemble's gain over HAND. Until 2026-12-24 single sites were resampled; reports cluster in space, so those intervals were too narrow;
   * terrain baselines on the same sites: HAND, distance to river, elevation (no fitting), and a 5-fold
     cross-validated logistic model on their ranks (fitted on the test sites, so favourable to the baseline);
   * the 50 m tolerance applied to the comparison sites too (09i applied it to flood sites only);
@@ -14,7 +15,7 @@ flood-reported; placeholder coordinates reused >= 20 times removed). Until 2026-
   * the same test for sites farther than 50, 100 and 200 m from the inventory, and by hydrological regime (08f).
 Needs openpyxl (set PYTHONPATH to a directory that has it if the env lacks it).
 Outputs → 09_Analysis/incident_baselines[_<set>]/: auc_ci.csv, baselines.csv, elevation_bands.csv, tolerance50m.csv, notes.txt;
-for the adopted maps also thresholds.csv, distance.csv, regimes.csv
+for the adopted maps also thresholds.csv, distance.csv, regimes.csv, within_block.csv (AUC and gain from pairs inside the same block)
 """
 import os, numpy as np, pandas as pd, rasterio, geopandas as gpd
 from functools import lru_cache
@@ -93,19 +94,27 @@ def auc_codes(cp, cn, K):
     """AUC from the score ranks (ties share a code) of positives and negatives."""
     hp, hn = np.bincount(cp, minlength=K), np.bincount(cn, minlength=K)
     return (hp * (np.cumsum(hn) - 0.5 * hn)).sum() / (cp.size * cn.size)
+BLOCK = 10000.0                                                        # m
+def blocks(q): return pd.factorize((q.x // BLOCK).astype(int).astype(str) + '_' + (q.y_m // BLOCK).astype(int).astype(str))[0]
+def wauc(code, y, w, K):
+    """AUC from the score ranks with site weights w (ties share a code)."""
+    hp, hn = np.bincount(code, w * (y == 1), K), np.bincount(code, w * (y == 0), K)
+    return (hp * (np.cumsum(hn) - 0.5 * hn)).sum() / (hp.sum() * hn.sum())
+def draws(b, n=B):
+    """Weights of the sites when whole blocks are drawn with replacement."""
+    k = b.max() + 1
+    for _ in range(n): yield np.bincount(rng.integers(0, k, k), minlength=k)[b].astype(float)
+def pct(v): v = np.asarray(v); return np.percentile(v[np.isfinite(v)], [2.5, 97.5])
 def boot_ci(score, sub=None):
-    a1, a0 = (i1, i0) if sub is None else (np.intersect1d(i1, sub), i0)
-    code = np.unique(score, return_inverse=True)[1]; K = code.max() + 1
-    vals = [auc_codes(code[rng.choice(a1, a1.size)], code[rng.choice(a0, a0.size)], K) for _ in range(B)]
-    return np.percentile(vals, [2.5, 97.5])
-def gain_ci(y, a, b):
-    """AUC(a) - AUC(b) on the same sites with a paired bootstrap 95 % CI."""
-    ca, cb = (np.unique(q, return_inverse=True)[1] for q in (a, b)); ka, kb = ca.max() + 1, cb.max() + 1
-    j1, j0 = np.flatnonzero(y == 1), np.flatnonzero(y == 0); v = []
-    for _ in range(B):
-        u1, u0 = rng.choice(j1, j1.size), rng.choice(j0, j0.size)
-        v.append(auc_codes(ca[u1], ca[u0], ka) - auc_codes(cb[u1], cb[u0], kb))
-    return auc_codes(ca[j1], ca[j0], ka) - auc_codes(cb[j1], cb[j0], kb), *np.percentile(v, [2.5, 97.5])
+    k = np.r_[i1, i0] if sub is None else np.r_[np.intersect1d(i1, sub), i0]
+    y, code, b = D.y.values[k], np.unique(score[k], return_inverse=True)[1], pd.factorize(blocks(D)[k])[0]; K = code.max() + 1
+    return pct([wauc(code, y, w, K) for w in draws(b)])
+def gain_ci(y, a, b, blk):
+    """AUC(a) - AUC(b) on the same sites with a paired block-bootstrap 95 % CI."""
+    ca, cb = (np.unique(q, return_inverse=True)[1] for q in (a, b)); ka, kb = ca.max() + 1, cb.max() + 1; blk = pd.factorize(blk)[0]; o = np.ones(len(y))
+    with np.errstate(invalid='ignore', divide='ignore'):
+        v = [wauc(ca, y, w, ka) - wauc(cb, y, w, kb) for w in draws(blk)]
+    return wauc(ca, y, o, ka) - wauc(cb, y, o, kb), *pct(v)
 rows = []
 aug = np.flatnonzero(D.aug23.values)
 for m in MODELS:
@@ -132,7 +141,7 @@ pd.DataFrame(base).round(6).to_csv(os.path.join(OUT, 'baselines.csv'), index=Fal
 note(pd.DataFrame(base).round(3).to_string(index=False))
 
 # gain of the ensemble over HAND, paired bootstrap on the same sites
-note('AUC gain of the ensemble over HAND: %.4f (95 %% CI %.4f-%.4f)' % gain_ci(d.y.values, d.p_Ensemble_mean.values, -d.hand.values))
+note('AUC gain of the ensemble over HAND: %.4f (95 %% CI %.4f-%.4f)' % gain_ci(d.y.values, d.p_Ensemble_mean.values, -d.hand.values, blocks(d)))
 
 # elevation robustness
 D['eq'] = pd.qcut(D.elev, 5, labels=False)
@@ -158,17 +167,20 @@ note(pd.DataFrame(tol).round(3).to_string(index=False))
 if not MAPSET or MAPSET == '10x':
     T1, T2 = 0.57, 0.885                              # ensemble screening and prevalence thresholds
     pS, pC = S.p_Ensemble_mean.values, C.p_Ensemble_mean.values
-    def ratio(a, b):
-        """Shares of flood and comparison sites with condition a, b; their ratio and bootstrap CI."""
-        v = rng.binomial(a.size, a.mean(), 5000) / a.size / (rng.binomial(b.size, b.mean(), 5000) / b.size)
-        return dict(n_flood=a.size, n_comp=b.size, flood=a.mean(), comp=b.mean(), ratio=a.mean() / b.mean(),
-                    CI_lo=np.percentile(v, 2.5), CI_hi=np.percentile(v, 97.5))
+    bS, bC = np.split(blocks(pd.concat([S[['x', 'y_m']], C[['x', 'y_m']]])), [len(S)]); S['blk'], C['blk'] = bS, bC
+    def ratio(a, b, ba=None, bb=None):
+        """Shares of flood and comparison sites with condition a, b (blocks ba, bb); their ratio and block-bootstrap CI."""
+        ba, bb = bS if ba is None else ba, bC if bb is None else bb; k = pd.factorize(np.r_[ba, bb])[0]; ka, kb = k[:a.size], k[a.size:]; v = []
+        with np.errstate(invalid='ignore', divide='ignore'):
+            for w in draws(k): wa, wb = w[:a.size], w[a.size:]; v.append((wa * a).sum() / wa.sum() / ((wb * b).sum() / wb.sum()))
+        lo, hi = pct(v); return dict(n_flood=a.size, n_comp=b.size, flood=a.mean(), comp=b.mean(), ratio=a.mean() / b.mean(), CI_lo=lo, CI_hi=hi)
     au = S.aug23.values.astype(bool)
-    tab = [dict(sites='all dates', condition='screening threshold (0.57)', **ratio(pS >= T1, pC >= T1)),
+    all_sites = ratio(pS >= T1, pC >= T1)
+    tab = [dict(sites='all dates', condition='screening threshold (0.57)', **all_sites),
            dict(sites='all dates', condition='prevalence threshold (0.885)', **ratio(pS >= T2, pC >= T2)),
            dict(sites='all dates', condition='between the two', **ratio((pS >= T1) & (pS < T2), (pC >= T1) & (pC < T2))),
-           dict(sites='August 2023', condition='screening threshold (0.57)', **ratio(pS[au] >= T1, pC >= T1)),
-           dict(sites='August 2023', condition='prevalence threshold (0.885)', **ratio(pS[au] >= T2, pC >= T2))]
+           dict(sites='August 2023', condition='screening threshold (0.57)', **ratio(pS[au] >= T1, pC >= T1, bS[au])),
+           dict(sites='August 2023', condition='prevalence threshold (0.885)', **ratio(pS[au] >= T2, pC >= T2, bS[au]))]
     pd.DataFrame(tab).round(6).to_csv(os.path.join(OUT, 'thresholds.csv'), index=False)
     note(pd.DataFrame(tab).round(3).to_string(index=False))
 
@@ -181,7 +193,7 @@ if not MAPSET or MAPSET == '10x':
     tab = []
     for lo in (0, 50, 100, 200, 500):
         a, b = S[S.dist > lo], C[C.dist > lo]; l = np.r_[np.ones(len(a)), np.zeros(len(b))]
-        tab.append(dict(beyond_m=lo, share_of_flood_sites=len(a) / len(S), **ratio(a.p_Ensemble_mean.values >= T1, b.p_Ensemble_mean.values >= T1),
+        tab.append(dict(beyond_m=lo, share_of_flood_sites=len(a) / len(S), **(all_sites if lo == 0 else ratio(a.p_Ensemble_mean.values >= T1, b.p_Ensemble_mean.values >= T1, a.blk.values, b.blk.values)),
                         AUC=roc_auc_score(l, np.r_[a.p_Ensemble_mean, b.p_Ensemble_mean]), AUC_HAND=roc_auc_score(l, -np.r_[a.hand, b.hand])))
     pd.DataFrame(tab).round(6).to_csv(os.path.join(OUT, 'distance.csv'), index=False)
     note(pd.DataFrame(tab).round(3).to_string(index=False))
@@ -201,10 +213,18 @@ if not MAPSET or MAPSET == '10x':
     note(f'sites outside every warning unit: flood {S.regime.isna().sum()}, comparison {C.regime.isna().sum()}')
     for g in REGIMES:
         a, b = S[S.regime == g], C[C.regime == g]; l = np.r_[np.ones(len(a)), np.zeros(len(b))]
-        e_, h_ = np.r_[a.p_Ensemble_mean, b.p_Ensemble_mean], -np.r_[a.hand, b.hand]; gn = gain_ci(l, e_, h_)
-        tab.append(dict(regime=g, **ratio(a.p_Ensemble_mean.values >= T1, b.p_Ensemble_mean.values >= T1),
+        e_, h_ = np.r_[a.p_Ensemble_mean, b.p_Ensemble_mean], -np.r_[a.hand, b.hand]; gn = gain_ci(l, e_, h_, np.r_[a.blk.values, b.blk.values])
+        tab.append(dict(regime=g, **ratio(a.p_Ensemble_mean.values >= T1, b.p_Ensemble_mean.values >= T1, a.blk.values, b.blk.values),
                         AUC=roc_auc_score(l, e_), AUC_HAND=roc_auc_score(l, h_), gain=gn[0], gain_lo=gn[1], gain_hi=gn[2],
                         flood_aug2023=a.aug23.mean()))
     pd.DataFrame(tab).round(6).to_csv(os.path.join(OUT, 'regimes.csv'), index=False)
     note(pd.DataFrame(tab).round(3).to_string(index=False))
+    # flood and comparison sites of the same 10 km block only: removes the difference between regions (August 2023 hit one part of the country)
+    G = pd.concat([S.assign(y=1), C.assign(y=0)]).dropna(subset=['hand']); tab = []
+    for name, q in [('all', G)] + [(g, G[G.regime == g]) for g in REGIMES]:
+        o = np.array([((k.y == 1).sum(), (k.y == 1).sum() * (k.y == 0).sum(), roc_auc_score(k.y, k.p_Ensemble_mean), roc_auc_score(k.y, -k.hand)) for _, k in q.groupby('blk') if k.y.nunique() == 2])
+        for wn, wi in (('pairs', 1), ('flood sites', 0)):
+            f = lambda i: (np.average(o[i, 2], weights=o[i, wi]), np.average(o[i, 3], weights=o[i, wi])); m, h = f(np.arange(len(o))); v = np.array([f(rng.integers(0, len(o), len(o))) for _ in range(B)]); lo, hi = pct(v[:, 0] - v[:, 1])
+            tab.append(dict(sites=name, blocks=len(o), weight=wn, AUC=m, AUC_HAND=h, gain=m - h, gain_lo=lo, gain_hi=hi))
+    pd.DataFrame(tab).round(6).to_csv(os.path.join(OUT, 'within_block.csv'), index=False); note(pd.DataFrame(tab).round(3).to_string(index=False))
 open(os.path.join(OUT, 'notes.txt'), 'w').write('\n'.join(notes) + '\n')

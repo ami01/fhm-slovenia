@@ -1,10 +1,10 @@
 flood sites outside inventory 5019, of which Aug 2023 3076; comparison sites outside inventory 27334 (1590 inside left out)
         model   AUC  CI_lo  CI_hi  AUC_aug2023  CI_lo_aug  CI_hi_aug  AUC_other_dates
-      XGBoost 0.767  0.760  0.773        0.801      0.794      0.808            0.712
-Ensemble_mean 0.767  0.761  0.774        0.801      0.794      0.808            0.714
-     CatBoost 0.765  0.759  0.772        0.798      0.791      0.806            0.713
-           RF 0.761  0.754  0.768        0.792      0.785      0.799            0.712
-          DNN 0.758  0.751  0.765        0.791      0.784      0.798            0.706
+      XGBoost 0.767  0.744  0.787        0.801      0.776      0.823            0.712
+Ensemble_mean 0.767  0.746  0.786        0.801      0.778      0.823            0.714
+     CatBoost 0.765  0.740  0.787        0.798      0.771      0.824            0.713
+           RF 0.761  0.739  0.780        0.792      0.767      0.816            0.712
+          DNN 0.758  0.737  0.778        0.791      0.767      0.813            0.706
                                                               predictor   AUC
                                                            ensemble map 0.767
                                                   distance to river (−) 0.697
@@ -12,7 +12,7 @@ Ensemble_mean 0.767  0.761  0.774        0.801      0.794      0.808            
                                                           elevation (−) 0.451
 HAND + distance to river + elevation, 5-fold logistic on the test sites 0.731
                 ensemble + the three terrain variables, 5-fold logistic 0.776
-AUC gain of the ensemble over HAND: 0.0572 (95 % CI 0.0527-0.0614)
+AUC gain of the ensemble over HAND: 0.0572 (95 % CI 0.0402-0.0752)
                                      band  elev_min  elev_max  n_flood  n_comp  AUC_ensemble  AUC_HAND
                                         0     0.000   243.542    792.0  5679.0         0.698     0.653
                                         1   243.584   302.225    567.0  5904.0         0.756     0.715
@@ -31,21 +31,34 @@ Ensemble_mean          0.423         0.127  3.339            0.682           0.2
            RF          0.447         0.150  2.987            0.713           0.318    2.243
           DNN          0.479         0.171  2.796            0.729           0.348    2.092
       sites                    condition  n_flood  n_comp  flood  comp  ratio  CI_lo  CI_hi
-  all dates   screening threshold (0.57)     5019   27334  0.423 0.127  3.339  3.189  3.494
-  all dates prevalence threshold (0.885)     5019   27334  0.089 0.023  3.942  3.502  4.435
-  all dates              between the two     5019   27334  0.334 0.104  3.208  3.042  3.381
-August 2023   screening threshold (0.57)     3076   27334  0.478 0.127  3.774  3.597  3.957
-August 2023 prevalence threshold (0.885)     3076   27334  0.109 0.023  4.795  4.211  5.426
+  all dates   screening threshold (0.57)     5019   27334  0.423 0.127  3.339  2.893  3.791
+  all dates prevalence threshold (0.885)     5019   27334  0.089 0.023  3.942  2.835  5.462
+  all dates              between the two     5019   27334  0.334 0.104  3.208  2.809  3.619
+August 2023   screening threshold (0.57)     3076   27334  0.478 0.127  3.774  3.231  4.335
+August 2023 prevalence threshold (0.885)     3076   27334  0.109 0.023  4.795  3.230  6.966
  beyond_m  share_of_flood_sites  n_flood  n_comp  flood  comp  ratio  CI_lo  CI_hi   AUC  AUC_HAND
-        0                 1.000     5019   27334  0.423 0.127  3.339  3.193  3.490 0.767     0.710
-       50                 0.736     3693   25286  0.304 0.089  3.416  3.207  3.636 0.752     0.706
-      100                 0.626     3141   23814  0.252 0.075  3.363  3.112  3.621 0.748     0.709
-      200                 0.508     2548   21493  0.220 0.062  3.550  3.238  3.886 0.753     0.718
-      500                 0.360     1807   16474  0.185 0.044  4.167  3.680  4.697 0.768     0.734
+        0                 1.000     5019   27334  0.423 0.127  3.339  2.893  3.791 0.767     0.710
+       50                 0.736     3693   25286  0.304 0.089  3.416  2.848  4.038 0.752     0.706
+      100                 0.626     3141   23814  0.252 0.075  3.363  2.717  4.100 0.748     0.709
+      200                 0.508     2548   21493  0.220 0.062  3.550  2.881  4.325 0.753     0.718
+      500                 0.360     1807   16474  0.185 0.044  4.167  3.284  5.320 0.768     0.734
 sites outside every warning unit: flood 12, comparison 127
            regime  n_flood  n_comp  flood  comp  ratio  CI_lo  CI_hi   AUC  AUC_HAND  gain  gain_lo  gain_hi  flood_aug2023
-           Alpine     3716   10534  0.420 0.129  3.265  3.068  3.479 0.770     0.744 0.026    0.021    0.031          0.709
-    Dinaric karst      252    4060  0.409 0.094  4.344  3.617  5.154 0.768     0.656 0.112    0.093    0.132          0.071
-    sub-Pannonian      575    8663  0.370 0.109  3.410  3.013  3.845 0.770     0.764 0.006   -0.005    0.019          0.329
-sub-Mediterranean       95    1384  0.316 0.151  2.091  1.451  2.808 0.646     0.642 0.005   -0.018    0.026          0.011
-   central basins      369    2566  0.566 0.215  2.633  2.338  2.956 0.744     0.652 0.092    0.071    0.113          0.623
+           Alpine     3716   10534  0.420 0.129  3.265  2.782  3.869 0.770     0.744 0.026    0.013    0.038          0.709
+    Dinaric karst      252    4060  0.409 0.094  4.344  3.047  6.595 0.768     0.656 0.112    0.074    0.153          0.071
+    sub-Pannonian      575    8663  0.370 0.109  3.410  2.748  4.281 0.770     0.764 0.006   -0.018    0.031          0.329
+sub-Mediterranean       95    1384  0.316 0.151  2.091  1.198  3.019 0.646     0.642 0.005   -0.028    0.051          0.011
+   central basins      369    2566  0.566 0.215  2.633  1.908  3.601 0.744     0.652 0.092    0.011    0.146          0.623
+            sites  blocks      weight   AUC  AUC_HAND   gain  gain_lo  gain_hi
+              all     209       pairs 0.753     0.724  0.029    0.018    0.039
+              all     209 flood sites 0.748     0.721  0.027    0.016    0.037
+           Alpine      89       pairs 0.755     0.728  0.027    0.015    0.037
+           Alpine      89 flood sites 0.744     0.719  0.025    0.013    0.036
+    Dinaric karst      48       pairs 0.828     0.798  0.030    0.007    0.085
+    Dinaric karst      48 flood sites 0.781     0.736  0.045    0.010    0.083
+    sub-Pannonian      60       pairs 0.748     0.730  0.018   -0.005    0.038
+    sub-Pannonian      60 flood sites 0.751     0.733  0.019   -0.006    0.043
+sub-Mediterranean      15       pairs 0.658     0.659 -0.001   -0.016    0.066
+sub-Mediterranean      15 flood sites 0.668     0.663  0.006   -0.024    0.047
+   central basins      18       pairs 0.738     0.666  0.071   -0.003    0.141
+   central basins      18 flood sites 0.770     0.716  0.054    0.005    0.112

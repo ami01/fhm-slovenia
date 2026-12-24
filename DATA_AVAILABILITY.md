@@ -11,7 +11,8 @@ Everything excluded is either a public download or regenerable from the scripts 
 | DMV0125 — 12.5 m DEM | GURS (Surveying and Mapping Authority of Slovenia) | ASCII XYZ tiles; converted by `00a_DMV0125_to_geotiff.py` |
 | RABA — actual land use | MKGP (Ministry of Agriculture, Forestry and Food) | Release used: **2026-06-30**, 1,698,891 polygons. Monthly releases from 2015 onward |
 | DTM_SLO hydrography / roads | GURS | Watercourses (537,172 lines), roads (162,435 lines) |
-| IKPN Q500 flood hazard | DRSV (Slovenian Water Agency) | 500-year return period; the target variable |
+| Flood warning map (Opozorilna karta poplav, OPKP, version 2) | DRSV (Slovenian Water Agency) | **The target variable**: union of the frequent (edition 2017-12), rare and extremely rare (2014-12) classes. Files `DRSV_OPKP_POGOSTE_POPL`, `DRSV_OPKP_REDKE_POPL`, `DRSV_OPKP_ZR_POPL` |
+| IKPN Q500 flood hazard | DRSV (Slovenian Water Agency) | 500-year return period; not the training target; used to compare two targets and as a baseline in the report test (09s, edition of August 2026) |
 | Pedological (soil) map | — *provider unverified in the scripts* | 7,976 polygons |
 | Lithology 1:250,000 | — *provider unverified in the scripts* | 4,551 polygons, ESRI:102109 |
 | Hydrogeological units | — *provider unverified in the scripts* | 2,418 polygons, LAWA sub-codes, EPSG:4326 |
@@ -38,7 +39,7 @@ Run stages in the order given in `README.md`. The final maps, models, samples an
 
 - **`00_Scripts/`**: all scripts, numbered in execution order
 - **`02_Collinearity/`**: VIF screening, correlation matrix, `selected_features.txt`
-- **`05_Results/`**: hold-out metrics per run; `exploratory_studies/` (tables of the first-predictor-set
+- **`05_Results/`**: hold-out metrics and predictions per run; `exploratory_studies/` (tables of the first-predictor-set
   studies reported in the supplement)
 - **`08_Validation/`**, **`09_Analysis/`**: validation and analysis tables
 - **`10_Documentation/`**: codebooks, `RABA_LULC_Conversion.docx`, `dataset_inventory.md`/`.csv`

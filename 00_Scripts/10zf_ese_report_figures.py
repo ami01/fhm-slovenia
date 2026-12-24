@@ -56,7 +56,7 @@ def incidents():
         a.errorbar(r.AUC_aug2023, yy - 0.13, xerr=[[r.AUC_aug2023 - r.CI_lo_aug], [r.CI_hi_aug - r.AUC_aug2023]], fmt='s', ms=4,
                    color=OI['vermillion'], elinewidth=0.8)
     a.set_yticks(y); a.set_yticklabels([ML[m] for m in MODELS]); a.tick_params(axis='y', length=0)
-    a.set_xlim(0.74, 0.82); a.xaxis.set_major_locator(FixedLocator([0.74, 0.78, 0.82])); a.set_xlabel('AUC vs comparison sites')
+    a.set_xlim(0.725, 0.835); a.xaxis.set_major_locator(FixedLocator([0.74, 0.78, 0.82])); a.set_xlabel('AUC vs comparison sites', x=0.40)
     a.spines['left'].set_visible(False); P.letter(a, 'b', x=-0.62)
     fig.legend(*fig.axes[0].get_legend_handles_labels(), loc='upper center', ncol=3, bbox_to_anchor=(0.5, 0.515),
                columnspacing=1.2, handletextpad=0.4)
